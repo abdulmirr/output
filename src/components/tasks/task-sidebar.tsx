@@ -6,7 +6,6 @@ import { addFolder, deleteFolder } from '@/app/(app)/tasks/actions';
 import { useDroppable } from '@dnd-kit/core';
 import {
   Inbox,
-  Calendar,
   Check,
   Folder,
   Plus,
@@ -16,21 +15,9 @@ import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { useTourTarget } from '@/components/tour/use-tour';
 
-interface TaskTabBarProps {
+interface TaskSidebarProps {
   activeView: string;
   onViewChange: (view: string) => void;
-}
-
-function getFolderIcon(name: string, isDefault: boolean) {
-  if (isDefault) {
-    switch (name) {
-      case 'Inbox':
-        return <Inbox className="h-4 w-4" />;
-      case 'Today':
-        return <Calendar className="h-4 w-4" />;
-    }
-  }
-  return <Folder className="h-4 w-4" />;
 }
 
 function DroppableFolder({
@@ -44,23 +31,23 @@ function DroppableFolder({
   return (
     <div
       ref={setNodeRef}
-      className={cn(isOver && 'ring-2 ring-primary/40 rounded-lg')}
+      className={cn(isOver && 'ring-2 ring-primary/40 rounded-md')}
     >
       {children}
     </div>
   );
 }
 
-export function TaskTabBar({ activeView, onViewChange }: TaskTabBarProps) {
+export function TaskSidebar({
+  activeView,
+  onViewChange,
+}: TaskSidebarProps) {
   const { folders, tasks, addFolderOptimistic } = useTaskStore();
   const [isCreating, setIsCreating] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
   const tourRef = useTourTarget('tasks.tab-bar');
 
-  // Filter out "Today" and "This Week" — Inbox now handles sub-filtering
-  const visibleDefaults = folders.filter(
-    (f) => f.isDefault && f.name !== 'This Week' && f.name !== 'Today'
-  );
+  const inbox = folders.find((f) => f.name === 'Inbox' && f.isDefault);
   const customFolders = folders.filter((f) => !f.isDefault);
 
   const activeTasks = tasks.filter((t) => t.status !== 'deleted');
@@ -69,6 +56,8 @@ export function TaskTabBar({ activeView, onViewChange }: TaskTabBarProps) {
     activeTasks.filter(
       (t) => t.folderId === folderId && t.status !== 'completed'
     ).length;
+
+  const inboxCount = inbox ? getCount(inbox.id) : 0;
 
   const completedCount = activeTasks.filter(
     (t) => t.status === 'completed'
@@ -87,54 +76,51 @@ export function TaskTabBar({ activeView, onViewChange }: TaskTabBarProps) {
     setIsCreating(false);
   };
 
+  const isInboxActive = inbox !== undefined && activeView === inbox.id;
+
+  const itemBase =
+    'flex w-full items-center gap-3 rounded-lg px-3 py-1.5 text-base lowercase text-left transition-colors';
+  const itemActive = 'bg-foreground/[0.07] font-normal text-foreground';
+  const itemInactive =
+    'font-light text-foreground/60 hover:bg-foreground/[0.04] hover:text-foreground';
+
   return (
-    <div ref={tourRef} className="flex items-center gap-1 flex-wrap">
-      {/* Default folders (Inbox, Today) */}
-      {visibleDefaults.map((folder) => {
-        const count = getCount(folder.id);
-        return (
-          <DroppableFolder key={folder.id} id={folder.id}>
-            <button
-              onClick={() => onViewChange(folder.id)}
-              className={cn(
-                'flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-light transition-colors',
-                activeView === folder.id
-                  ? 'bg-foreground/[0.07] text-foreground font-normal'
-                  : 'text-foreground/60 hover:bg-foreground/[0.04] hover:text-foreground'
-              )}
-            >
-              {getFolderIcon(folder.name, folder.isDefault)}
-              <span>{folder.name}</span>
-              {count > 0 && (
-                <span className="text-xs text-muted-foreground tabular-nums ml-0.5">
-                  {count}
-                </span>
-              )}
-            </button>
-          </DroppableFolder>
-        );
-      })}
+    <nav ref={tourRef} className="flex flex-col gap-0.5">
+      {/* Inbox */}
+      {inbox && (
+        <DroppableFolder id={inbox.id}>
+          <button
+            onClick={() => onViewChange(inbox.id)}
+            className={cn(itemBase, isInboxActive ? itemActive : itemInactive)}
+          >
+            <Inbox className="h-[18px] w-[18px] shrink-0" />
+            <span className="flex-1">Inbox</span>
+            {inboxCount > 0 && (
+              <span className="text-[13px] text-muted-foreground tabular-nums normal-case">
+                {inboxCount}
+              </span>
+            )}
+          </button>
+        </DroppableFolder>
+      )}
 
       {/* Completed */}
       <button
         onClick={() => onViewChange('completed')}
         className={cn(
-          'flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-light transition-colors',
-          activeView === 'completed'
-            ? 'bg-foreground/[0.07] text-foreground font-normal'
-            : 'text-foreground/60 hover:bg-foreground/[0.04] hover:text-foreground'
+          itemBase,
+          activeView === 'completed' ? itemActive : itemInactive
         )}
       >
-        <Check className="h-4 w-4" />
-        <span>Completed</span>
+        <Check className="h-[18px] w-[18px] shrink-0" />
+        <span className="flex-1">Completed</span>
         {completedCount > 0 && (
-          <span className="text-xs text-muted-foreground tabular-nums ml-0.5">
+          <span className="text-[13px] text-muted-foreground tabular-nums normal-case">
             {completedCount}
           </span>
         )}
       </button>
 
-      {/* Custom folders — same row */}
       {customFolders.map((folder) => {
         const count = getCount(folder.id);
         return (
@@ -142,16 +128,14 @@ export function TaskTabBar({ activeView, onViewChange }: TaskTabBarProps) {
             <button
               onClick={() => onViewChange(folder.id)}
               className={cn(
-                'flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-light transition-colors',
-                activeView === folder.id
-                  ? 'bg-foreground/[0.07] text-foreground font-normal'
-                  : 'text-foreground/60 hover:bg-foreground/[0.04] hover:text-foreground'
+                itemBase,
+                activeView === folder.id ? itemActive : itemInactive
               )}
             >
-              <Folder className="h-4 w-4" />
-              <span className="truncate max-w-[120px]">{folder.name}</span>
+              <Folder className="h-[18px] w-[18px] shrink-0" />
+              <span className="flex-1 truncate">{folder.name}</span>
               {count > 0 && (
-                <span className="text-xs text-muted-foreground tabular-nums ml-0.5">
+                <span className="text-[13px] text-muted-foreground tabular-nums normal-case">
                   {count}
                 </span>
               )}
@@ -160,9 +144,9 @@ export function TaskTabBar({ activeView, onViewChange }: TaskTabBarProps) {
         );
       })}
 
-      {/* New folder: just "+" button or inline input */}
+      {/* New folder */}
       {isCreating ? (
-        <div className="flex items-center gap-1">
+        <div className="mt-1 flex items-center gap-1 px-3">
           <input
             autoFocus
             value={newFolderName}
@@ -180,8 +164,8 @@ export function TaskTabBar({ activeView, onViewChange }: TaskTabBarProps) {
                 setNewFolderName('');
               }
             }}
-            placeholder="Folder name..."
-            className="bg-transparent border border-input rounded-md px-2 py-1.5 text-sm outline-none focus:border-ring transition-colors w-28"
+            placeholder="folder name…"
+            className="w-full bg-transparent border-b border-input px-0 py-1 text-base font-light lowercase outline-none focus:border-ring transition-colors"
           />
           <button
             onClick={() => {
@@ -196,13 +180,14 @@ export function TaskTabBar({ activeView, onViewChange }: TaskTabBarProps) {
       ) : (
         <button
           onClick={() => setIsCreating(true)}
-          className="flex items-center justify-center rounded-lg p-2 text-foreground/30 hover:bg-foreground/[0.04] hover:text-foreground/60 transition-colors"
+          className={cn(itemBase, 'text-foreground/40 hover:text-foreground hover:bg-foreground/[0.04] font-light')}
           title="New folder"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-[18px] w-[18px] shrink-0" />
+          <span className="flex-1 text-left">New folder</span>
         </button>
       )}
-    </div>
+    </nav>
   );
 }
 

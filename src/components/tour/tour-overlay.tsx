@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { createPortal } from 'react-dom';
 import { useTourStore } from '@/stores/tour-store';
 import { useResolvedStep } from './use-tour';
-import { OUTPUT_STEPS, TASKS_STEPS } from './steps';
+import { getStageSteps, nextStageOf, prevStageOf } from './steps';
 import { TourSpotlight } from './tour-spotlight';
 import { TourArrow } from './tour-arrow';
 import { TourCard } from './tour-card';
@@ -121,6 +121,15 @@ export function TourOverlay() {
   const [viewport, setViewport] = useState({ w: 0, h: 0 });
   const [confirmSkip, setConfirmSkip] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [hasDomDialog, setHasDomDialog] = useState(false);
+  const [pendingAdvance, setPendingAdvance] = useState(false);
+
+  // Custom Portal-based modals (work-block overlay, habit pickers) don't render
+  // with `role="dialog"`, so they explicitly pause the tour via `useTourPause`.
+  // Combined with DOM dialog detection, this gives us a reliable "is anything
+  // blocking the tour spotlight right now?" signal.
+  const tourPauseCount = useTourStore((s) => s.pauseCount);
+  const hasBlockingOverlay = hasDomDialog || tourPauseCount > 0;
 
   useEffect(() => {
     setMounted(true);
@@ -129,6 +138,32 @@ export function TourOverlay() {
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
+
+  // Watch the DOM for any open `[role="dialog"]` (covers shadcn/base-ui dialogs
+  // like the log-off flow and task creation dialog).
+  useEffect(() => {
+    const check = () => {
+      setHasDomDialog(document.querySelector('[role="dialog"]') !== null);
+    };
+    check();
+    const observer = new MutationObserver(check);
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
+
+  // Once the modal we were waiting on has closed, fire the deferred advance.
+  useEffect(() => {
+    if (pendingAdvance && !hasBlockingOverlay) {
+      setPendingAdvance(false);
+      advance();
+    }
+  }, [pendingAdvance, hasBlockingOverlay, advance]);
+
+  // If the user navigates the tour while waiting (e.g. via skip), drop the
+  // pending advance so we don't double-fire after the modal closes.
+  useEffect(() => {
+    setPendingAdvance(false);
+  }, [step?.stage, step?.index]);
 
   // Measure target — re-run when step, target refs, or viewport change.
   useEffect(() => {
@@ -162,11 +197,28 @@ export function TourOverlay() {
     const el = targets.get(step.targetId);
     if (!el) return;
     const targetId = step.targetId;
+    const awaitDialog = step.awaitDialogClose === true;
     const handler = () => {
       const s = useTourStore.getState();
-      const list = s.stage === 'output' ? OUTPUT_STEPS : TASKS_STEPS;
+      const list = getStageSteps(s.stage);
+      if (!list) return;
       if (list[s.step]?.targetId !== targetId) return;
-      advance();
+      if (!awaitDialog) {
+        advance();
+        return;
+      }
+      // Wait briefly for the click to spawn a modal. If something opens, defer
+      // the advance until it closes; if not, just advance.
+      setTimeout(() => {
+        const overlayOpen =
+          useTourStore.getState().pauseCount > 0 ||
+          document.querySelector('[role="dialog"]') !== null;
+        if (overlayOpen) {
+          setPendingAdvance(true);
+        } else {
+          advance();
+        }
+      }, 250);
     };
     el.addEventListener('click', handler);
     return () => el.removeEventListener('click', handler);
@@ -187,12 +239,18 @@ export function TourOverlay() {
       return;
     }
     if (step.advanceOn === 'manual') {
-      // If we're on the last Output step, transition to Tasks and navigate.
+      // If this is the last step in the current stage, jump into the next stage.
       const store = useTourStore.getState();
-      if (store.stage === 'output' && store.step === 3) {
-        store.goto('tasks', 0);
-        router.push('/tasks');
-        return;
+      const currentList = getStageSteps(store.stage);
+      const isLastInStage = currentList ? store.step === currentList.length - 1 : false;
+      if (isLastInStage) {
+        const next = nextStageOf(store.stage);
+        if (next) {
+          const firstStep = getStageSteps(next)?.[0];
+          store.goto(next, 0);
+          if (firstStep) router.push(firstStep.route);
+          return;
+        }
       }
       advance();
       return;
@@ -203,6 +261,11 @@ export function TourOverlay() {
   }, [step, advance, router]);
 
   if (!mounted || !step) return null;
+
+  // While we're waiting for a spawned modal to close (or one is open and would
+  // visually conflict with our spotlight), hide the tour entirely. State keeps
+  // ticking underneath; the dialog-close effect above will fire the advance.
+  if (pendingAdvance && hasBlockingOverlay) return null;
 
   // Cross-page: step's route doesn't match current path → show banner only.
   const onCorrectPage = pathname === step.route;
@@ -251,15 +314,20 @@ export function TourOverlay() {
   const side = resolvePlacement(step.placement, rect, viewport.w, viewport.h);
   const card = cardPosition(rect, side, viewport.w, viewport.h);
   const { from, to } = arrowEndpoints(rect, card, side);
-  const canGoBack = step.index > 0 || step.stage === 'tasks';
+  const canGoBack = step.index > 0 || prevStageOf(step.stage) !== null;
 
   const handleBack = () => {
     const store = useTourStore.getState();
-    if (store.step === 0 && store.stage === 'tasks') {
-      // jump back to end of output stage
-      store.goto('output', 3);
-      router.push('/output');
-      return;
+    if (store.step === 0) {
+      const prev = prevStageOf(store.stage);
+      if (prev) {
+        const prevList = getStageSteps(prev);
+        const lastIndex = prevList ? prevList.length - 1 : 0;
+        const lastStep = prevList?.[lastIndex];
+        store.goto(prev, lastIndex);
+        if (lastStep) router.push(lastStep.route);
+        return;
+      }
     }
     back();
   };

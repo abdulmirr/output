@@ -1,7 +1,7 @@
 import { cache } from 'react';
 import { cacheLife, cacheTag } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
-import type { WorkBlock, Task, TaskFolder, DailyLog, DailyTodo, UserProfile, TourProgress, WorkWindow } from '@/lib/types';
+import type { WorkBlock, Task, TaskFolder, DailyLog, DailyTodo, WeeklyTodo, UserProfile, TourProgress, WorkWindow, Habit, HabitEntry, HabitValue } from '@/lib/types';
 import { getLocalDayUtcRange } from '@/lib/utils';
 
 // ── Tag constants ──
@@ -13,6 +13,9 @@ export const TAG = {
   folders: 'folders',
   dailyLogs: 'daily-logs',
   dailyTodos: 'daily-todos',
+  weeklyTodos: 'weekly-todos',
+  habits: 'habits',
+  habitEntries: 'habit-entries',
 } as const;
 
 // ── Work Blocks ──
@@ -64,6 +67,24 @@ export async function getBlocksSince(sinceUtcISO: string): Promise<WorkBlock[]> 
     .eq('status', 'completed')
     .gte('start_time', sinceUtcISO)
     .order('start_time', { ascending: false });
+
+  if (error) throw error;
+  return (data || []).map(mapWorkBlock);
+}
+
+export async function getBlocksBetween(startUtcISO: string, endUtcISO: string): Promise<WorkBlock[]> {
+  'use cache: private';
+  cacheTag(TAG.blocks);
+  cacheLife('minutes');
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('work_blocks')
+    .select('*')
+    .eq('status', 'completed')
+    .gte('start_time', startUtcISO)
+    .lt('start_time', endUtcISO)
+    .order('start_time', { ascending: true });
 
   if (error) throw error;
   return (data || []).map(mapWorkBlock);
@@ -179,6 +200,28 @@ export async function getDailyLogsSince(sinceDate: string): Promise<Record<strin
   return logs;
 }
 
+export async function getDailyLogsBetween(startDate: string, endDate: string): Promise<Record<string, DailyLog>> {
+  'use cache: private';
+  cacheTag(TAG.dailyLogs);
+  cacheLife('minutes');
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('daily_logs')
+    .select('*')
+    .gte('date', startDate)
+    .lte('date', endDate)
+    .order('date', { ascending: false });
+
+  if (error) throw error;
+  const logs: Record<string, DailyLog> = {};
+  (data || []).forEach((row) => {
+    const log = mapDailyLog(row);
+    logs[log.date] = log;
+  });
+  return logs;
+}
+
 // ── Daily Todos ──
 
 export async function getTodosForDate(date: string): Promise<DailyTodo[]> {
@@ -211,6 +254,77 @@ export async function getAllDailyTodos(): Promise<DailyTodo[]> {
 
   if (error) throw error;
   return (data || []).map(mapDailyTodo);
+}
+
+// ── Weekly Todos ──
+
+export async function getWeeklyTodos(weekStart: string): Promise<WeeklyTodo[]> {
+  'use cache: private';
+  cacheTag(TAG.weeklyTodos, `${TAG.weeklyTodos}:${weekStart}`);
+  cacheLife('minutes');
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('weekly_todos')
+    .select('*')
+    .eq('week_start', weekStart)
+    .order('sort_order', { ascending: true });
+
+  if (error) throw error;
+  return (data || []).map(mapWeeklyTodo);
+}
+
+// ── Habits ──
+
+export async function getHabits(): Promise<Habit[]> {
+  'use cache: private';
+  cacheTag(TAG.habits);
+  cacheLife('minutes');
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('habits')
+    .select('*')
+    .order('archived_at', { ascending: true, nullsFirst: true })
+    .order('sort_order', { ascending: true });
+
+  if (error) throw error;
+  return (data || []).map(mapHabit);
+}
+
+export async function getHabitEntriesForDate(date: string): Promise<HabitEntry[]> {
+  'use cache: private';
+  cacheTag(TAG.habitEntries, `${TAG.habitEntries}:${date}`);
+  cacheLife('minutes');
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('habit_entries')
+    .select('*')
+    .eq('date', date);
+
+  if (error) throw error;
+  return (data || []).map(mapHabitEntry);
+}
+
+export async function getHabitEntriesForRange(
+  startDate: string,
+  endDate: string
+): Promise<HabitEntry[]> {
+  'use cache: private';
+  cacheTag(TAG.habitEntries);
+  cacheLife('minutes');
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from('habit_entries')
+    .select('*')
+    .gte('date', startDate)
+    .lte('date', endDate)
+    .order('date', { ascending: false });
+
+  if (error) throw error;
+  return (data || []).map(mapHabitEntry);
 }
 
 // ── Profile ──
@@ -302,6 +416,39 @@ function mapDailyTodo(row: any): DailyTodo {
   };
 }
 
+function mapWeeklyTodo(row: any): WeeklyTodo {
+  return {
+    id: row.id,
+    taskText: row.task_text,
+    completed: row.completed,
+    order: row.sort_order,
+    weekStart: row.week_start,
+    taskId: row.task_id ?? null,
+  };
+}
+
+function mapHabit(row: any): Habit {
+  return {
+    id: row.id,
+    name: row.name,
+    icon: row.icon,
+    type: row.type,
+    config: row.config ?? {},
+    sortOrder: row.sort_order,
+    archivedAt: row.archived_at ? new Date(row.archived_at) : null,
+    createdAt: new Date(row.created_at),
+  };
+}
+
+function mapHabitEntry(row: any): HabitEntry {
+  return {
+    id: row.id,
+    habitId: row.habit_id,
+    date: row.date,
+    value: row.value as HabitValue,
+  };
+}
+
 function mapProfile(row: any): UserProfile {
   return {
     id: row.id,
@@ -319,15 +466,20 @@ function mapProfile(row: any): UserProfile {
     focusArea: row.focus_area ?? null,
     workWindow: (row.work_window ?? null) as WorkWindow | null,
     tourProgress: normalizeTourProgress(row.tour_progress),
+    tourVersion: typeof row.tour_version === 'number' ? row.tour_version : 0,
   };
 }
+
+const TOUR_STAGES = ['output', 'week', 'habits', 'tasks', 'done'] as const;
 
 function normalizeTourProgress(raw: unknown): TourProgress {
   if (!raw || typeof raw !== 'object') {
     return { stage: 'done', step: 0, skipped: false };
   }
   const r = raw as Record<string, unknown>;
-  const stage = r.stage === 'output' || r.stage === 'tasks' || r.stage === 'done' ? r.stage : 'done';
+  const stage = (TOUR_STAGES as readonly string[]).includes(r.stage as string)
+    ? (r.stage as TourProgress['stage'])
+    : 'done';
   const step = typeof r.step === 'number' ? r.step : 0;
   const skipped = typeof r.skipped === 'boolean' ? r.skipped : false;
   return { stage, step, skipped };

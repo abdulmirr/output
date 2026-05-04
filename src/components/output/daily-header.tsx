@@ -79,7 +79,7 @@ export function DailyHeader({ date }: DailyHeaderProps) {
           >
             <ChevronLeft className="h-5 w-5" />
           </button>
-          <h1 className="text-3xl md:text-4xl font-light tracking-tight">
+          <h1 className="text-xl md:text-2xl font-light tracking-tight">
             {dateLabel}
           </h1>
           <button

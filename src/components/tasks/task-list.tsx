@@ -3,7 +3,6 @@
 import { Task } from '@/lib/types';
 import { TaskItem } from './task-item';
 import { TaskEmptyState } from './task-empty-state';
-import { Plus } from 'lucide-react';
 import {
   SortableContext,
   verticalListSortingStrategy,
@@ -15,7 +14,6 @@ interface TaskListProps {
   folderName: string;
   onToggle: (id: string) => void;
   onDelete: (id: string) => void;
-  onOpenCreate?: () => void;
   onFirstRowInteract?: () => void;
 }
 
@@ -25,7 +23,6 @@ export function TaskList({
   folderName,
   onToggle,
   onDelete,
-  onOpenCreate,
   onFirstRowInteract,
 }: TaskListProps) {
   const filtered = tasks
@@ -43,9 +40,7 @@ export function TaskList({
       strategy={verticalListSortingStrategy}
     >
       <div className="space-y-0 ml-6">
-        {filtered.length === 0 && !onOpenCreate && (
-          <TaskEmptyState folderName={folderName} />
-        )}
+        {filtered.length === 0 && <TaskEmptyState folderName={folderName} />}
         {filtered.map((task, i) => (
           <TaskItem
             key={task.id}
@@ -56,17 +51,6 @@ export function TaskList({
             onInteract={i === 0 ? onFirstRowInteract : undefined}
           />
         ))}
-        {onOpenCreate && (
-          <div className="mt-2 -ml-1">
-            <button
-              onClick={onOpenCreate}
-              className="flex items-center justify-center w-6 h-6 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-              title="New task"
-            >
-              <Plus className="h-4 w-4" />
-            </button>
-          </div>
-        )}
       </div>
     </SortableContext>
   );

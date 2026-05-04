@@ -14,6 +14,10 @@ interface TourState {
   /** user chose to suspend the tour this session without persisting skip */
   sessionDismissed: boolean;
 
+  /** refcount of components that explicitly want the tour overlay hidden
+   * (e.g. portal-based modals that aren't [role="dialog"]). */
+  pauseCount: number;
+
   setProgress: (p: { stage: TourStage; step: number; skipped: boolean }) => void;
   advance: () => void;
   back: () => void;
@@ -23,6 +27,9 @@ interface TourState {
   dismissSession: () => void;
 
   registerTarget: (id: string, el: HTMLElement | null) => void;
+
+  /** acquire a pause; returns a release function. */
+  acquirePause: () => () => void;
 }
 
 export const useTourStore = create<TourState>()((set) => ({
@@ -33,6 +40,7 @@ export const useTourStore = create<TourState>()((set) => ({
   targets: new Map(),
   targetsVersion: 0,
   sessionDismissed: false,
+  pauseCount: 0,
 
   setProgress: (p) =>
     set({
@@ -63,4 +71,14 @@ export const useTourStore = create<TourState>()((set) => ({
       else next.delete(id);
       return { targets: next, targetsVersion: s.targetsVersion + 1 };
     }),
+
+  acquirePause: () => {
+    set((s) => ({ pauseCount: s.pauseCount + 1 }));
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      set((s) => ({ pauseCount: Math.max(0, s.pauseCount - 1) }));
+    };
+  },
 }));

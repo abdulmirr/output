@@ -1,8 +1,10 @@
 import { Suspense } from 'react';
-import { Sidebar } from '@/components/layout/sidebar';
+import { TopNav } from '@/components/layout/top-nav';
 import { AppShell } from '@/components/shared/app-shell';
 import { ProfileBootstrap } from '@/components/shared/profile-bootstrap';
-import { SidebarUser, SidebarUserSkeleton } from '@/components/layout/sidebar-user';
+import { TaskBootstrap } from '@/components/shared/task-bootstrap';
+import { NavUserServer } from '@/components/layout/nav-user-server';
+import { NavUserSkeleton } from '@/components/layout/nav-user';
 
 export const unstable_instant = false;
 
@@ -12,10 +14,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <Suspense fallback={null}>
         <ProfileBootstrap />
       </Suspense>
-      <Sidebar
+      <Suspense fallback={null}>
+        <TaskBootstrap />
+      </Suspense>
+      <TopNav
         userSlot={
-          <Suspense fallback={<SidebarUserSkeleton />}>
-            <SidebarUser />
+          <Suspense fallback={<NavUserSkeleton />}>
+            <NavUserServer />
           </Suspense>
         }
       />

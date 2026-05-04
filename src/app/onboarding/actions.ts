@@ -4,12 +4,14 @@ import { updateTag } from 'next/cache';
 import { cookies } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
 import { TAG } from '@/lib/api/queries';
+import { HABIT_PRESETS } from '@/lib/habits/presets';
+import { CURRENT_TOUR_VERSION } from '@/lib/tour/tour-types';
 import { z } from 'zod';
 
 const RoleSchema = z.enum(['founder', 'developer', 'designer', 'student', 'creator', 'other']);
 const GoalSchema = z.number().int().min(1).max(8);
 const WorkWindowSchema = z.enum(['mornings', 'afternoons', 'evenings', 'split', 'flexible']);
-const TourStageSchema = z.enum(['output', 'tasks', 'done']);
+const TourStageSchema = z.enum(['output', 'week', 'habits', 'tasks', 'done']);
 const TourProgressSchema = z.object({
   stage: TourStageSchema,
   step: z.number().int().min(0).max(20),
@@ -122,8 +124,56 @@ export async function saveProfileDetails(details: {
   return { success: true };
 }
 
+export async function saveStarterHabits(presetNames: string[]) {
+  const parsed = z.array(z.string().min(1).max(100)).max(20).safeParse(presetNames);
+  if (!parsed.success) return { error: 'Invalid selection' };
+
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: 'Not authenticated' };
+
+  const presetByName = new Map(HABIT_PRESETS.map((p) => [p.name, p]));
+  const rows = parsed.data
+    .map((name, i) => {
+      const preset = presetByName.get(name);
+      if (!preset) return null;
+      return {
+        user_id: user.id,
+        name: preset.name,
+        icon: preset.icon,
+        type: preset.type,
+        config: preset.config ?? {},
+        sort_order: i,
+      };
+    })
+    .filter((r): r is NonNullable<typeof r> => r !== null);
+
+  if (rows.length === 0) return { success: true };
+
+  const { error } = await supabase.from('habits').insert(rows);
+  if (error) return { error: 'Could not save habits' };
+
+  updateTag(TAG.habits);
+  return { success: true };
+}
+
+export async function bumpTourVersion() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: 'Not authenticated' };
+
+  const { error } = await supabase
+    .from('profiles')
+    .update({ tour_version: CURRENT_TOUR_VERSION })
+    .eq('id', user.id);
+
+  if (error) return { error: 'Could not bump tour version' };
+  updateTag(TAG.profile);
+  return { success: true };
+}
+
 export async function updateTourProgress(progress: {
-  stage: 'output' | 'tasks' | 'done';
+  stage: 'output' | 'week' | 'habits' | 'tasks' | 'done';
   step: number;
   skipped: boolean;
 }) {
@@ -148,7 +198,13 @@ export async function resetTour() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: 'Not authenticated' };
 
-  const { error } = await supabase.rpc('reset_tour_progress');
+  const { error } = await supabase
+    .from('profiles')
+    .update({
+      tour_progress: { stage: 'output', step: 0, skipped: false },
+      tour_version: CURRENT_TOUR_VERSION,
+    })
+    .eq('id', user.id);
 
   if (error) return { error: 'Could not reset tour' };
   updateTag(TAG.profile);

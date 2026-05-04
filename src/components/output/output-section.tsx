@@ -154,7 +154,7 @@ export function OutputSection({ initialBlocks, date }: OutputSectionProps) {
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between mt-8">
+      <div className="flex items-center justify-between">
         <h3 className="text-sm font-normal uppercase tracking-wider text-foreground/70">
           Output
         </h3>

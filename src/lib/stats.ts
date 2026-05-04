@@ -3,7 +3,7 @@ import type { WorkBlock, DailyLog } from '@/lib/types';
 export interface DayStats {
   totalSeconds: number;
   byFocus: Record<number, number>; // focusScore → seconds
-  dailyRating: number | null; // 1-5
+  dailyRating: number | null; // 1-10
   earliestStart: Date | null;
   blockCount: number;
   weightedFocusScore: number | null; // duration-weighted avg focusScore 1-5

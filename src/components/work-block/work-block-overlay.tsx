@@ -12,6 +12,7 @@ import { saveWorkBlock } from '@/app/(app)/output/actions';
 import { markFirstBlockCompleted } from '@/app/onboarding/actions';
 import { useOnboardingStore } from '@/stores/onboarding-store';
 import { useRouter } from 'next/navigation';
+import { useTourPause } from '@/components/tour/use-tour';
 
 interface WorkBlockOverlayProps {
   visible: boolean;
@@ -24,6 +25,8 @@ export function WorkBlockOverlay({ visible, onClose }: WorkBlockOverlayProps) {
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
   const hasCompletedFirstBlock = useOnboardingStore((s) => s.hasCompletedFirstBlock);
+
+  useTourPause(visible);
 
   const isCountdown = activeBlock?.type === 'timer';
   const plannedDuration = activeBlock?.plannedDuration ?? 0;

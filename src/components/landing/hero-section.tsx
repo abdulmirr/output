@@ -1,8 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useSyncExternalStore } from 'react';
 import { FadeIn } from './fade-in';
+import { FOCUS_TEXT_COLORS, FOCUS_LABELS } from '@/lib/constants';
+
+const subscribeMounted = () => () => {};
 
 export function HeroSection() {
   return (
@@ -14,16 +17,18 @@ export function HeroSection() {
         <FadeIn>
           <div className="max-w-3xl">
             <h1 className="text-5xl md:text-7xl font-bold tracking-tight leading-[1.08]">
-              Track your output.
+              Multiply your output.
               <br />
-              <span className="font-medium text-muted-foreground/60 tracking-normal">Enter deep work.</span>
+              <span className="font-light text-muted-foreground/60 tracking-tight">Enter deep work.</span>
             </h1>
           </div>
         </FadeIn>
 
         <FadeIn delay={120}>
-          <p className="mt-6 text-lg md:text-xl text-muted-foreground max-w-xl leading-relaxed">
-            Start a work block, rate your focus, see what you get done.
+          <p className="mt-6 text-lg md:text-xl text-muted-foreground max-w-xl leading-relaxed font-light">
+            Output is your place to track all of your work:
+            <br />
+            Habits, tasks, focus, everything.
           </p>
         </FadeIn>
 
@@ -62,16 +67,17 @@ export function HeroSection() {
 function HeroMockup() {
   const [step, setStep] = useState(0);
   const [openProgress, setOpenProgress] = useState(0);
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(
+    subscribeMounted,
+    () => true,
+    () => false
+  );
 
   useEffect(() => {
-    setMounted(true);
     const handleScroll = () => {
       const scrollY = window.scrollY;
-      
       const progress = Math.min(1, Math.max(0, scrollY / 100));
       setOpenProgress(progress);
-
       const calculatedStep = Math.min(6, Math.max(0, Math.floor((scrollY - 100) / 80)));
       setStep(calculatedStep);
     };
@@ -83,12 +89,12 @@ function HeroMockup() {
   }, []);
 
   const allBlocks = [
-    { title: 'Deep work — product build', duration: '1h 45m', rating: 'deep', ratingColor: 'text-green-500' },
-    { title: 'Code review + PR feedback', duration: '45m', rating: 'ok', ratingColor: 'text-yellow-500' },
-    { title: 'Research competitor pricing', duration: '30m', rating: 'distracted', ratingColor: 'text-orange-500' },
+    { title: 'Deep work — product build', duration: '1h 45m', score: 5 },
+    { title: 'Code review + PR feedback', duration: '45m', score: 3 },
+    { title: 'Research competitor pricing', duration: '30m', score: 2 },
   ];
-  
-  const finalBlock = { title: 'Landing page redesign', duration: '1h 10m', rating: 'deep', ratingColor: 'text-green-500' };
+
+  const finalBlock = { title: 'Landing page redesign', duration: '1h 10m', score: 5 };
 
   const d = new Date();
   const month = d.toLocaleDateString('en-US', { month: 'long' });
@@ -98,15 +104,14 @@ function HeroMockup() {
 
   const tabText = mounted ? `Output — ${dow}, ${shortMonth} ${day}` : 'Output — Wednesday, Apr 16';
   const headerDate = mounted ? `${month} ${day}` : 'April 16';
-  const headerDow = mounted ? dow : 'Wednesday';
-
+  const headerDow = mounted ? dow.toUpperCase() : 'WEDNESDAY';
 
   return (
-    <div 
+    <div
       className="rounded-2xl border border-border bg-card/80 backdrop-blur-sm shadow-2xl shadow-black/5 dark:shadow-black/20 overflow-hidden min-h-[360px] transform-gpu"
       style={{
         opacity: openProgress,
-        transform: `translateY(${(1 - openProgress) * 40}px) scale(${0.96 + (openProgress * 0.04)})`
+        transform: `translateY(${(1 - openProgress) * 40}px) scale(${0.96 + (openProgress * 0.04)})`,
       }}
     >
       {/* Window chrome */}
@@ -114,21 +119,21 @@ function HeroMockup() {
         <div className="h-2.5 w-2.5 rounded-full bg-border" />
         <div className="h-2.5 w-2.5 rounded-full bg-border" />
         <div className="h-2.5 w-2.5 rounded-full bg-border" />
-        <span className="ml-3 text-[11px] text-muted-foreground font-medium">{tabText}</span>
+        <span className="ml-3 text-[11px] text-muted-foreground font-mono">{tabText}</span>
       </div>
 
       {/* Content */}
       <div className="p-6 md:p-8">
-        <div className="flex items-baseline justify-between mb-6">
-          <div>
-            <h2 className="text-2xl md:text-3xl font-semibold tracking-tight">{headerDate}</h2>
-            <p className="text-sm text-muted-foreground mt-0.5">{headerDow}</p>
-          </div>
-          <div className="text-right transition-opacity duration-500 flex items-center justify-end mt-1 md:mt-0">
-            <span className="text-base font-light text-muted-foreground tracking-tight tabular-nums">
-              {step >= 5 ? '4h 10m' : step >= 3 ? '3h 0m' : step >= 2 ? '2h 30m' : step >= 1 ? '1h 45m' : '0m'} today
+        <div className="flex items-baseline justify-between mb-8">
+          <div className="flex items-baseline gap-3">
+            <h2 className="text-xl md:text-2xl font-light tracking-tight">{headerDate}</h2>
+            <span className="text-[11px] font-mono uppercase tracking-wider text-foreground/40">
+              {headerDow}
             </span>
           </div>
+          <span className="text-sm font-light text-foreground/60 tabular-nums">
+            {step >= 5 ? '4h 10m' : step >= 3 ? '3h 0m' : step >= 2 ? '2h 30m' : step >= 1 ? '1h 45m' : '0m'} today
+          </span>
         </div>
 
         <div className="space-y-1 relative">
@@ -137,12 +142,12 @@ function HeroMockup() {
               key={b.title}
               className={`flex items-start gap-3 py-3 group hover:bg-foreground/[0.03] rounded-md px-2 -mx-2 transition-all duration-500 transform ${step > i ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'}`}
             >
-              <div className="text-sm text-muted-foreground font-mono w-28 shrink-0 pt-0.5 select-none">
+              <div className="text-sm text-muted-foreground font-mono w-28 shrink-0 pt-0.5 select-none tabular-nums">
                 {b.duration}
               </div>
               <div className="w-24 shrink-0 pt-0.5">
-                <span className={`text-sm font-mono select-none ${b.ratingColor}`}>
-                  {b.rating}
+                <span className={`text-sm font-mono select-none ${FOCUS_TEXT_COLORS[b.score]}`}>
+                  {FOCUS_LABELS[b.score].toLowerCase()}
                 </span>
               </div>
               <div className="flex-1 min-w-0">
@@ -155,17 +160,17 @@ function HeroMockup() {
           <div
             className={`flex items-start gap-3 py-3 group hover:bg-foreground/[0.03] rounded-md px-2 -mx-2 transition-all duration-500 transform ${step >= 4 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'}`}
           >
-            <div className="text-sm text-muted-foreground font-mono w-28 shrink-0 pt-0.5 select-none">
-              {step >= 5 ? finalBlock.duration : '1h 10m (timer)'}
+            <div className="text-sm text-muted-foreground font-mono w-28 shrink-0 pt-0.5 select-none tabular-nums">
+              {step >= 5 ? finalBlock.duration : '1h 10m'}
             </div>
             <div className="w-24 shrink-0 pt-0.5">
               {step < 5 ? (
                 <span className="text-sm font-mono select-none text-muted-foreground/50 animate-pulse">
-                  In progress
+                  in progress
                 </span>
               ) : (
-                <span className={`text-sm font-mono select-none ${finalBlock.ratingColor} animate-in fade-in zoom-in duration-300`}>
-                  {finalBlock.rating}
+                <span className={`text-sm font-mono select-none ${FOCUS_TEXT_COLORS[finalBlock.score]} animate-in fade-in zoom-in duration-300`}>
+                  {FOCUS_LABELS[finalBlock.score].toLowerCase()}
                 </span>
               )}
             </div>

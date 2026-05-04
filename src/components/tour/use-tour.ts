@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef } from 'react';
 import { useTourStore } from '@/stores/tour-store';
-import { OUTPUT_STEPS, TASKS_STEPS } from './steps';
+import { getStageSteps } from './steps';
 import { updateTourProgress } from '@/app/onboarding/actions';
 import type { ResolvedStep } from '@/lib/tour/tour-types';
 
@@ -13,7 +13,8 @@ export function useResolvedStep(): ResolvedStep | null {
   const dismissed = useTourStore((s) => s.sessionDismissed);
 
   if (stage === 'done' || skipped || dismissed) return null;
-  const list = stage === 'output' ? OUTPUT_STEPS : TASKS_STEPS;
+  const list = getStageSteps(stage);
+  if (!list) return null;
   const current = list[step];
   if (!current) return null;
   return { ...current, stage, index: step, total: list.length };
@@ -43,12 +44,27 @@ export function useTourAdvance() {
   return useCallback((targetId: string) => {
     const { stage, step, skipped, sessionDismissed, advance } = useTourStore.getState();
     if (stage === 'done' || skipped || sessionDismissed) return;
-    const list = stage === 'output' ? OUTPUT_STEPS : TASKS_STEPS;
+    const list = getStageSteps(stage);
+    if (!list) return;
     const current = list[step];
     if (!current) return;
     if (current.targetId !== targetId) return;
     advance();
   }, []);
+}
+
+/**
+ * Pause the tour overlay while `active` is true. Use from any portal-based
+ * modal whose presence should temporarily hide the spotlight/card (e.g. a
+ * picker that doesn't render with role="dialog"). Refcounted, so multiple
+ * concurrent modals stack safely.
+ */
+export function useTourPause(active: boolean) {
+  useEffect(() => {
+    if (!active) return;
+    const release = useTourStore.getState().acquirePause();
+    return release;
+  }, [active]);
 }
 
 /**

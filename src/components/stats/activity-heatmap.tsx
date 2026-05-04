@@ -190,7 +190,7 @@ function HeatmapTooltip({ date, dayData }: { date: Date; dayData?: DayStats }) {
             </p>
           )}
           {dayData.dailyRating !== null && (
-            <p className="text-background/70">Daily rating: {dayData.dailyRating}/5</p>
+            <p className="text-background/70">Daily rating: {dayData.dailyRating}/10</p>
           )}
         </>
       ) : (

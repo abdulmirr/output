@@ -13,6 +13,8 @@ import { toast } from 'sonner';
 import { DeleteAccountDialog } from '@/components/settings/delete-account-dialog';
 import { ShortcutRecorder } from '@/components/settings/shortcut-recorder';
 import { useShortcutStore } from '@/stores/shortcut-store';
+import { useProfileStore } from '@/stores/profile-store';
+import { useTourStore } from '@/stores/tour-store';
 import { HOTKEYS } from '@/lib/constants';
 import type { UserProfile, UserRole } from '@/lib/types';
 
@@ -120,6 +122,14 @@ export function SettingsPageClient({ profile }: SettingsPageClientProps) {
       toast.error(result.error);
       return;
     }
+    // Reset client store too — TourProvider's hydrate guard would otherwise
+    // ignore the new server state until a hard reload.
+    useTourStore.setState({
+      stage: 'output',
+      step: 0,
+      skipped: false,
+      sessionDismissed: false,
+    });
     router.push('/output');
     router.refresh();
   };
@@ -142,6 +152,7 @@ export function SettingsPageClient({ profile }: SettingsPageClientProps) {
   const handleNameBlur = () => {
     const next = displayName.trim();
     if (!next || next === profile.displayName) return;
+    useProfileStore.getState().setDisplayName(next);
     startTransition(() => {
       updateProfile({ displayName: next });
     });
@@ -155,20 +166,28 @@ export function SettingsPageClient({ profile }: SettingsPageClientProps) {
       try {
         const supabase = createClient();
         const { data: { user } } = await supabase.auth.getUser();
-        if (!user) return;
+        if (!user) {
+          toast.error('Not signed in');
+          return;
+        }
         const ext = file.name.split('.').pop();
         const path = `${user.id}.${ext}`;
-        const { error } = await supabase.storage
+        const { error: uploadError } = await supabase.storage
           .from('avatars')
           .upload(path, file, { upsert: true });
-        if (error) return;
+        if (uploadError) {
+          toast.error(`Upload failed: ${uploadError.message}`);
+          return;
+        }
         const { data: { publicUrl } } = supabase.storage
           .from('avatars')
           .getPublicUrl(path);
         const bust = `${publicUrl}?t=${Date.now()}`;
         setAvatarUrl(bust);
-        startTransition(() => {
-          updateProfile({ avatarUrl: publicUrl });
+        useProfileStore.getState().setAvatarUrl(bust);
+        startTransition(async () => {
+          const result = await updateProfile({ avatarUrl: bust });
+          if (result?.error) toast.error(result.error);
         });
       } finally {
         setUploading(false);

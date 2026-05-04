@@ -8,6 +8,7 @@ import { NameStep } from './steps/name-step';
 import { RolePicker } from './role-picker';
 import { FocusStep } from './steps/focus-step';
 import { GoalPicker } from './goal-picker';
+import { StarterHabitStep } from './steps/starter-habit-step';
 import { ReadyStep } from './steps/ready-step';
 
 interface OnboardingWizardProps {
@@ -15,7 +16,7 @@ interface OnboardingWizardProps {
   preferredName: string | null;
 }
 
-const TOTAL_STEPS = 6;
+const TOTAL_STEPS = 7;
 
 export function OnboardingWizard({ displayName, preferredName }: OnboardingWizardProps) {
   const firstName = preferredName ?? displayName?.split(' ')[0] ?? null;
@@ -38,7 +39,8 @@ export function OnboardingWizard({ displayName, preferredName }: OnboardingWizar
       {step === 2 && <RolePicker onNext={next} onBack={back} />}
       {step === 3 && <FocusStep onNext={next} onBack={back} />}
       {step === 4 && <GoalPicker onNext={next} onBack={back} />}
-      {step === 5 && <ReadyStep name={name} onBack={back} />}
+      {step === 5 && <StarterHabitStep onNext={next} onBack={back} />}
+      {step === 6 && <ReadyStep name={name} onBack={back} />}
     </WizardShell>
   );
 }

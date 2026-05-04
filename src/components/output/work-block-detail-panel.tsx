@@ -8,17 +8,9 @@ import { cn } from '@/lib/utils';
 import { formatDuration } from '@/lib/utils';
 import { toast } from 'sonner';
 import { Slider } from '@/components/ui/slider';
-import { FOCUS_TEXT_COLORS, FOCUS_EMOJIS } from '@/lib/constants';
+import { FOCUS_TEXT_COLORS, FOCUS_LABELS } from '@/lib/constants';
 import type { WorkBlock } from '@/lib/types';
 import { useRouter } from 'next/navigation';
-
-const RATING_WORDS: Record<number, string> = {
-  1: 'wasted',
-  2: 'distracted',
-  3: 'ok',
-  4: 'good',
-  5: 'deep',
-};
 
 function toTimeStr(d: Date): string {
   const h = d.getHours().toString().padStart(2, '0');
@@ -242,11 +234,11 @@ export function WorkBlockDetailPanel({ block, onClose }: WorkBlockDetailPanelPro
                 add rating
               </button>
             ) : (
-              <div className="space-y-2">
-                <div className="flex items-center gap-2">
-                  <span className="text-2xl">{FOCUS_EMOJIS[focusScore]}</span>
-                  <span className={`text-sm font-mono ${FOCUS_TEXT_COLORS[focusScore]}`}>
-                    {focusScore}/5 — {RATING_WORDS[focusScore]}
+              <div className="space-y-4">
+                <div className="flex items-baseline justify-between">
+                  <span className="text-4xl font-light tabular-nums">{focusScore}</span>
+                  <span className={cn('text-sm font-light transition-colors', FOCUS_TEXT_COLORS[focusScore])}>
+                    {FOCUS_LABELS[focusScore]}
                   </span>
                 </div>
                 <Slider
@@ -258,8 +250,8 @@ export function WorkBlockDetailPanel({ block, onClose }: WorkBlockDetailPanelPro
                   className="w-full"
                 />
                 <div className="flex justify-between text-[10px] text-muted-foreground">
-                  <span>wasted</span>
-                  <span>deep</span>
+                  <span>1</span>
+                  <span>5</span>
                 </div>
               </div>
             )}

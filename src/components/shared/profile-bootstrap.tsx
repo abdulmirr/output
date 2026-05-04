@@ -15,7 +15,13 @@ export async function ProfileBootstrap() {
     <>
       <TzCookie profileTimezone={profile?.timezone ?? null} serverOffset={serverOffset} />
       <OnboardingStoreInitializer hasCompletedFirstBlock={profile?.hasCompletedFirstBlock ?? true} />
-      {profile && <TourProvider initial={profile.tourProgress} />}
+      {profile && (
+        <TourProvider
+          initial={profile.tourProgress}
+          tourVersion={profile.tourVersion}
+          onboardingCompleted={profile.onboardingCompleted}
+        />
+      )}
     </>
   );
 }

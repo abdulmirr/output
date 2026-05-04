@@ -27,12 +27,13 @@ function generateTimeOptions(): { value: string; label: string }[] {
 
 const TIME_OPTIONS = generateTimeOptions();
 
-/** Convert HH:MM 24h string to display label like "11:02 AM" */
+/** Convert HH:MM 24h string to display label like "11:02 AM" (or "7 AM" on the hour) */
 export function toDisplayLabel(hhmm: string): string {
   const [h, m] = hhmm.split(':').map(Number);
   if (isNaN(h) || isNaN(m)) return '';
   const hour12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
   const period = h < 12 ? 'AM' : 'PM';
+  if (m === 0) return `${hour12} ${period}`;
   return `${hour12}:${m.toString().padStart(2, '0')} ${period}`;
 }
 

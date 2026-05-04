@@ -16,6 +16,7 @@ create table if not exists public.profiles (
   created_at timestamptz default now() not null,
   role text check (role in ('founder', 'developer', 'designer', 'student', 'creator', 'other')),
   daily_goal_hours integer default 4 check (daily_goal_hours between 1 and 8),
+  weekly_goal_hours integer default 20 check (weekly_goal_hours between 1 and 80),
   onboarding_completed boolean default false not null,
   has_completed_first_block boolean default false not null,
   onboarding_checklist_dismissed boolean default false not null,
@@ -23,7 +24,8 @@ create table if not exists public.profiles (
   preferred_name text,
   focus_area text,
   work_window text check (work_window in ('mornings', 'afternoons', 'evenings', 'split', 'flexible')),
-  tour_progress jsonb not null default '{}'::jsonb
+  tour_progress jsonb not null default '{}'::jsonb,
+  tour_version integer not null default 0
 );
 
 alter table public.profiles enable row level security;
@@ -239,6 +241,114 @@ create policy "Users can delete own daily todos"
 
 create index if not exists idx_daily_todos_user_date
   on public.daily_todos (user_id, date);
+
+-- ============================================
+-- 6a. Weekly todos table (week-scoped, keyed by Monday)
+-- ============================================
+create table if not exists public.weekly_todos (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references auth.users on delete cascade not null,
+  week_start date not null,
+  task_id uuid references public.tasks on delete set null,
+  task_text text not null,
+  completed boolean default false,
+  sort_order integer default 0,
+  created_at timestamptz default now() not null,
+  check (extract(isodow from week_start) = 1)
+);
+
+alter table public.weekly_todos enable row level security;
+
+create policy "Users can view own weekly todos"
+  on public.weekly_todos for select
+  using (auth.uid() = user_id);
+
+create policy "Users can insert own weekly todos"
+  on public.weekly_todos for insert
+  with check (auth.uid() = user_id);
+
+create policy "Users can update own weekly todos"
+  on public.weekly_todos for update
+  using (auth.uid() = user_id);
+
+create policy "Users can delete own weekly todos"
+  on public.weekly_todos for delete
+  using (auth.uid() = user_id);
+
+create index if not exists idx_weekly_todos_user_week
+  on public.weekly_todos (user_id, week_start);
+
+-- ============================================
+-- 6b. Habits + habit entries
+-- ============================================
+create table if not exists public.habits (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references auth.users on delete cascade not null,
+  name text not null,
+  icon text not null default 'CircleDashed',
+  type text not null check (type in ('checkbox', 'number', 'time')),
+  config jsonb not null default '{}'::jsonb,
+  sort_order integer not null default 0,
+  archived_at timestamptz,
+  created_at timestamptz default now() not null,
+  updated_at timestamptz default now() not null
+);
+
+alter table public.habits enable row level security;
+
+create policy "Users can view own habits"
+  on public.habits for select
+  using (auth.uid() = user_id);
+
+create policy "Users can insert own habits"
+  on public.habits for insert
+  with check (auth.uid() = user_id);
+
+create policy "Users can update own habits"
+  on public.habits for update
+  using (auth.uid() = user_id);
+
+create policy "Users can delete own habits"
+  on public.habits for delete
+  using (auth.uid() = user_id);
+
+create index if not exists idx_habits_user_sort
+  on public.habits (user_id, archived_at, sort_order);
+
+create table if not exists public.habit_entries (
+  id uuid default gen_random_uuid() primary key,
+  user_id uuid references auth.users on delete cascade not null,
+  habit_id uuid references public.habits on delete cascade not null,
+  date date not null,
+  value jsonb not null,
+  created_at timestamptz default now() not null,
+  updated_at timestamptz default now() not null,
+  unique (habit_id, date)
+);
+
+alter table public.habit_entries enable row level security;
+
+create policy "Users can view own habit entries"
+  on public.habit_entries for select
+  using (auth.uid() = user_id);
+
+create policy "Users can insert own habit entries"
+  on public.habit_entries for insert
+  with check (auth.uid() = user_id);
+
+create policy "Users can update own habit entries"
+  on public.habit_entries for update
+  using (auth.uid() = user_id);
+
+create policy "Users can delete own habit entries"
+  on public.habit_entries for delete
+  using (auth.uid() = user_id);
+
+create index if not exists idx_habit_entries_user_date
+  on public.habit_entries (user_id, date desc);
+
+create index if not exists idx_habit_entries_habit_date
+  on public.habit_entries (habit_id, date desc);
 
 -- ============================================
 -- 7. Waitlist table

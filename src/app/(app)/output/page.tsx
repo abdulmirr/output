@@ -1,8 +1,17 @@
 import { Suspense } from 'react';
-import { getBlocksForDate, getDailyLog, getTodosForDate } from '@/lib/api/queries';
+import { getBlocksForDate, getDailyLog, getTodosForDate, getHabits, getHabitEntriesForRange } from '@/lib/api/queries';
 import { getTodayString } from '@/lib/utils';
 import { getTzOffsetMinutes } from '@/lib/tz';
 import { OutputPageClient } from './page-client';
+
+const HABIT_STREAK_WINDOW_DAYS = 60;
+
+function shiftDate(yyyyMmDd: string, days: number): string {
+  const [y, m, d] = yyyyMmDd.split('-').map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
 
 export const unstable_instant = {
   prefetch: 'static',
@@ -19,10 +28,14 @@ async function OutputData({
   const { date: dateParam } = await searchParams;
   const date = dateParam ?? today;
 
-  const [blocks, dailyLog, todos] = await Promise.all([
+  const habitWindowStart = shiftDate(today, -(HABIT_STREAK_WINDOW_DAYS - 1));
+
+  const [blocks, dailyLog, todos, habits, habitEntries] = await Promise.all([
     getBlocksForDate(date, tzOffset),
     getDailyLog(date),
     getTodosForDate(date),
+    getHabits(),
+    getHabitEntriesForRange(habitWindowStart, today),
   ]);
 
   return (
@@ -31,6 +44,9 @@ async function OutputData({
       initialBlocks={blocks}
       initialDailyLog={dailyLog}
       initialTodos={todos}
+      initialHabits={habits}
+      initialHabitEntries={habitEntries}
+      today={today}
       date={date}
     />
   );

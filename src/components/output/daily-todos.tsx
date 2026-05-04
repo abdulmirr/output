@@ -2,7 +2,7 @@
 
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
-import { Plus, X, Pencil, GripVertical, ChevronDown, ChevronRight, ArrowRightFromLine } from 'lucide-react';
+import { Plus, X, Pencil, GripVertical, ArrowRightFromLine } from 'lucide-react';
 import { useId, useState, useTransition } from 'react';
 import { addDailyTodo, toggleDailyTodo, removeDailyTodo, updateDailyTodo, reorderDailyTodos, moveDailyTodoToTomorrow } from '@/app/(app)/output/actions';
 import { useRouter } from 'next/navigation';
@@ -97,13 +97,13 @@ function SortableTodoItem({
             if (e.key === 'Enter') onSaveEdit(todo.id);
             if (e.key === 'Escape') onCancelEdit();
           }}
-          className="h-7 text-base md:text-base flex-1 border-0 shadow-none focus-visible:ring-0 px-0"
+          className="h-7 text-sm flex-1 border-0 shadow-none focus-visible:ring-0 px-0"
           autoFocus
         />
       ) : (
         <>
           <span
-            className={`text-base font-light leading-relaxed flex-1 ${
+            className={`text-sm font-light leading-relaxed flex-1 min-w-0 break-words ${
               todo.completed ? 'line-through text-foreground/30' : ''
             }`}
           >
@@ -144,7 +144,6 @@ export function DailyTodos({ initialTodos, today }: DailyTodosProps) {
   const [editText, setEditText] = useState('');
   const [isPending, startTransition] = useTransition();
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [isOpen, setIsOpen] = useState(true);
 
   const dndId = useId();
   const tourRef = useTourTarget('output.daily-todos');
@@ -260,105 +259,108 @@ export function DailyTodos({ initialTodos, today }: DailyTodosProps) {
     });
   };
 
+  const total = todos.length;
+  const completed = todos.filter((t) => t.completed).length;
+  const allDone = total > 0 && completed === total;
+
   return (
-    <div ref={tourRef} className="space-y-2">
-      <div className="relative">
+    <div ref={tourRef} className="space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <h3 className="text-sm font-normal uppercase tracking-wider text-foreground/70">
+            To do
+          </h3>
+          {total > 0 && (
+            <span
+              className={`text-[11px] font-mono tabular-nums ${
+                allDone ? 'text-[#1DB954]' : 'text-foreground/40'
+              }`}
+            >
+              {completed} / {total}
+            </span>
+          )}
+        </div>
         <button
-          onClick={() => setIsOpen((o) => !o)}
-          className="absolute -left-5 top-1/2 -translate-y-1/2 text-foreground/20 hover:text-foreground/40 transition-colors"
+          onClick={() => setIsAdding(true)}
+          disabled={isPending || isAdding}
+          className="flex items-center justify-center w-6 h-6 rounded text-foreground/30 hover:text-foreground/70 hover:bg-foreground/[0.04] transition-colors disabled:hover:bg-transparent disabled:hover:text-foreground/30"
+          title="Add focus"
         >
-          {isOpen
-            ? <ChevronDown className="h-4 w-4" />
-            : <ChevronRight className="h-4 w-4" />
-          }
+          <Plus className="h-4 w-4" />
         </button>
-        <h3
-          className="text-sm font-normal uppercase tracking-wider text-foreground/70 cursor-pointer hover:text-foreground/90 transition-colors"
-          onClick={() => setIsOpen((o) => !o)}
-        >
-          To do
-        </h3>
       </div>
 
-      {isOpen && (
-        <>
-          <DndContext
-            id={dndId}
-            sensors={sensors}
-            collisionDetection={closestCenter}
-            onDragStart={handleDragStart}
-            onDragEnd={handleDragEnd}
-            onDragCancel={() => setActiveId(null)}
-          >
-            <SortableContext
-              items={todos.map((t) => t.id)}
-              strategy={verticalListSortingStrategy}
-            >
-              <div className="space-y-0 ml-0 mt-2">
-                {todos.map((todo) => (
-                  <SortableTodoItem
-                    key={todo.id}
-                    todo={todo}
-                    editingId={editingId}
-                    editText={editText}
-                    onEditTextChange={setEditText}
-                    onToggle={handleToggle}
-                    onRemove={handleRemove}
-                    onStartEdit={handleStartEdit}
-                    onSaveEdit={handleSaveEdit}
-                    onCancelEdit={handleCancelEdit}
-                    onMoveToTomorrow={handleMoveToTomorrow}
-                  />
-                ))}
-              </div>
-            </SortableContext>
-            <DragOverlay>
-              {activeId ? (() => {
-                const todo = todos.find((t) => t.id === activeId);
-                if (!todo) return null;
-                return (
-                  <div className="flex items-start -ml-6 rounded-md bg-foreground/[0.03] pr-1 py-1.5">
-                    <div className="w-6 shrink-0" />
-                    <Checkbox checked={todo.completed} className="h-4 w-4 mr-2 mt-1 shrink-0" />
-                    <span className={`text-base font-light flex-1 ${todo.completed ? 'line-through text-foreground/30' : ''}`}>
-                      {todo.taskText}
-                    </span>
-                  </div>
-                );
-              })() : null}
-            </DragOverlay>
-          </DndContext>
-
-          {isAdding ? (
-            <div className="flex items-center gap-2 mt-2 -ml-1">
-              <Input
-                value={newText}
-                onChange={(e) => setNewText(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleAdd();
-                  if (e.key === 'Escape') {
-                    setIsAdding(false);
-                    setNewText('');
-                  }
-                }}
-                placeholder="What's your focus?"
-                className="h-8 text-sm border-0 shadow-none focus-visible:ring-0"
-                autoFocus
+      <DndContext
+        id={dndId}
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        onDragStart={handleDragStart}
+        onDragEnd={handleDragEnd}
+        onDragCancel={() => setActiveId(null)}
+      >
+        <SortableContext
+          items={todos.map((t) => t.id)}
+          strategy={verticalListSortingStrategy}
+        >
+          <div className="space-y-0">
+            {todos.map((todo) => (
+              <SortableTodoItem
+                key={todo.id}
+                todo={todo}
+                editingId={editingId}
+                editText={editText}
+                onEditTextChange={setEditText}
+                onToggle={handleToggle}
+                onRemove={handleRemove}
+                onStartEdit={handleStartEdit}
+                onSaveEdit={handleSaveEdit}
+                onCancelEdit={handleCancelEdit}
+                onMoveToTomorrow={handleMoveToTomorrow}
               />
-            </div>
-          ) : (
-            <div className="mt-2 -ml-1">
-              <button
-                onClick={() => setIsAdding(true)}
-                className="flex items-center justify-center w-6 h-6 rounded text-foreground/30 hover:text-foreground/60 transition-colors"
-                disabled={isPending}
-                title="Add focus"
-              >
-                <Plus className="h-4 w-4" />
-              </button>
-            </div>
-          )}
-        </>
+            ))}
+          </div>
+        </SortableContext>
+        <DragOverlay>
+          {activeId ? (() => {
+            const todo = todos.find((t) => t.id === activeId);
+            if (!todo) return null;
+            return (
+              <div className="flex items-start -ml-6 rounded-md bg-foreground/[0.03] pr-1 py-1.5">
+                <div className="w-6 shrink-0" />
+                <Checkbox checked={todo.completed} className="h-4 w-4 mr-2 mt-1 shrink-0" />
+                <span className={`text-sm font-light flex-1 min-w-0 break-words ${todo.completed ? 'line-through text-foreground/30' : ''}`}>
+                  {todo.taskText}
+                </span>
+              </div>
+            );
+          })() : null}
+        </DragOverlay>
+      </DndContext>
+
+      {isAdding && (
+        <div className="flex items-center -ml-6">
+          <div className="w-6 shrink-0" />
+          <Input
+            value={newText}
+            onChange={(e) => setNewText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') handleAdd();
+              if (e.key === 'Escape') {
+                setIsAdding(false);
+                setNewText('');
+              }
+            }}
+            onBlur={() => {
+              if (!newText.trim()) {
+                setIsAdding(false);
+                setNewText('');
+              }
+            }}
+            placeholder="What's your focus?"
+            className="h-8 text-sm font-light flex-1 border-0 shadow-none focus-visible:ring-0 px-0 placeholder:text-foreground/30"
+            autoFocus
+          />
+        </div>
       )}
     </div>
   );

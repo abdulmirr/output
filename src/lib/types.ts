@@ -46,7 +46,7 @@ export interface DailyLog {
   id: string;
   date: string; // YYYY-MM-DD
   dailyThoughts: string;
-  dailyFocusScore: number | null; // 1-5
+  dailyFocusScore: number | null; // 1-10
   dailyReflection: string | null;
   loggedOff: boolean;
   createdAt: Date;
@@ -61,13 +61,52 @@ export interface DailyTodo {
   taskId: string | null; // linked task id, if any
 }
 
+export interface WeeklyTodo {
+  id: string;
+  taskText: string;
+  completed: boolean;
+  order: number;
+  weekStart: string; // YYYY-MM-DD (Monday)
+  taskId: string | null;
+}
+
 export type WorkWindow = 'mornings' | 'afternoons' | 'evenings' | 'split' | 'flexible';
-export type TourStage = 'output' | 'tasks' | 'done';
+export type TourStage = 'output' | 'week' | 'habits' | 'tasks' | 'done';
 
 export interface TourProgress {
   stage: TourStage;
   step: number;
   skipped: boolean;
+}
+
+export type HabitType = 'checkbox' | 'number' | 'time';
+
+export interface HabitConfig {
+  unit?: string;
+  target?: number;
+}
+
+export type HabitValue =
+  | { b: boolean }
+  | { n: number }
+  | { t: string }; // "HH:MM" 24h
+
+export interface Habit {
+  id: string;
+  name: string;
+  icon: string; // lucide icon name
+  type: HabitType;
+  config: HabitConfig;
+  sortOrder: number;
+  archivedAt: Date | null;
+  createdAt: Date;
+}
+
+export interface HabitEntry {
+  id: string;
+  habitId: string;
+  date: string; // YYYY-MM-DD
+  value: HabitValue;
 }
 
 export interface UserProfile {
@@ -86,4 +125,5 @@ export interface UserProfile {
   focusArea: string | null;
   workWindow: WorkWindow | null;
   tourProgress: TourProgress;
+  tourVersion: number;
 }

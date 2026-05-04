@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useTransition, useCallback } from 'react';
-import { TaskTabBar, DeleteFolderButton } from '@/components/tasks/task-sidebar';
+import { TaskSidebar, DeleteFolderButton } from '@/components/tasks/task-sidebar';
 import { TaskList } from '@/components/tasks/task-list';
 import { CompletedView } from '@/components/tasks/completed-view';
 import { InboxView } from '@/components/tasks/inbox-view';
@@ -11,7 +11,9 @@ import { useTaskStore } from '@/stores/task-store';
 import { useOverlayStore } from '@/stores/overlay-store';
 import { useShortcutStore } from '@/stores/shortcut-store';
 import { formatShortcutText } from '@/lib/shortcut-utils';
+import { cn } from '@/lib/utils';
 import type { Task, TaskFolder } from '@/lib/types';
+import type { InboxFilter } from '@/lib/tasks/inbox-filter';
 import {
   toggleTask as toggleTaskAction,
   deleteTask as deleteTaskAction,
@@ -63,7 +65,6 @@ export function TasksPageClient({
     deleteTaskOptimistic,
     setTasksOrderOptimistic,
     selectTask,
-    selectedTaskId,
   } = useTaskStore();
   const { activeOverlay, close: closeOverlay } = useOverlayStore();
   const addTaskShortcut = useShortcutStore((s) => s.addTaskShortcut);
@@ -77,6 +78,7 @@ export function TasksPageClient({
     const inbox = initialFolders.find((f) => f.name === 'Inbox' && f.isDefault);
     return inbox?.id || 'completed';
   });
+  const [inboxFilter, setInboxFilter] = useState<InboxFilter>('all');
 
   useEffect(() => {
     setInitialData(initialTasks, initialFolders);
@@ -199,39 +201,72 @@ export function TasksPageClient({
     }
   }, [tasks, folders, activeView, updateTaskOptimistic, setTasksOrderOptimistic, tourAdvance]);
 
-  const activeFolderName =
-    activeView === 'completed'
-      ? 'Completed'
-      : folders.find((f) => f.id === activeView)?.name || 'Tasks';
-
   const activeFolder = folders.find((f) => f.id === activeView);
   const isCustomFolder = activeFolder && !activeFolder.isDefault;
   const inboxId = folders.find((f) => f.name === 'Inbox' && f.isDefault)?.id;
   const isInboxView = inboxId !== undefined && activeView === inboxId;
 
+  const headerTitle =
+    activeView === 'completed'
+      ? 'Completed'
+      : isInboxView
+      ? 'Inbox'
+      : activeFolder?.name || 'Tasks';
+
+  const inboxFilters: { label: string; value: InboxFilter }[] = [
+    { label: 'All', value: 'all' },
+    { label: 'Today', value: 'today' },
+    { label: 'This Week', value: 'week' },
+  ];
+
   return (
-    <div
-      className="space-y-4 max-w-[640px] mx-auto"
+    <DndContext
+      sensors={sensors}
+      collisionDetection={folderAwareCollision}
+      onDragEnd={handleDragEnd}
     >
-      <DndContext
-        sensors={sensors}
-        collisionDetection={folderAwareCollision}
-        onDragEnd={handleDragEnd}
-      >
-        {/* Folder tabs */}
-        <TaskTabBar
+      {/* Fixed left rail — pinned to viewport edge, top padding matches the parent layout's py so it aligns with the middle column */}
+      <aside className="fixed left-0 top-14 h-[calc(100vh-3.5rem)] w-56 z-30 overflow-y-auto px-5 py-12 md:py-20">
+        <TaskSidebar
           activeView={activeView}
           onViewChange={(view) => {
             setActiveView(view);
             selectTask(null);
           }}
         />
+      </aside>
 
-        {/* + New Task button below tabs */}
-        <div className="flex items-center justify-between mt-3">
-          <div className="flex items-center gap-2">
-            <h2 className="text-sm font-normal uppercase tracking-wider text-foreground/70">{activeFolderName}</h2>
-            {/* Delete folder button inside the view */}
+      {/* Main column — centered tasks view */}
+      <div className="space-y-4 max-w-[640px] mx-auto">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <h2 className="text-sm font-normal uppercase tracking-wider text-foreground/70">
+              {headerTitle}
+            </h2>
+            {isInboxView && (
+              <div className="flex items-center gap-1">
+                {inboxFilters.map((f) => {
+                  const active = inboxFilter === f.value;
+                  return (
+                    <button
+                      key={f.value}
+                      onClick={() => {
+                        setInboxFilter(f.value);
+                        selectTask(null);
+                      }}
+                      className={cn(
+                        'rounded-md px-2 py-1 text-[11px] font-mono uppercase tracking-wider transition-colors',
+                        active
+                          ? 'bg-foreground/[0.07] text-foreground'
+                          : 'text-foreground/50 hover:text-foreground'
+                      )}
+                    >
+                      {f.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             {isCustomFolder && (
               <DeleteFolderButton
                 folderId={activeView}
@@ -258,31 +293,29 @@ export function TasksPageClient({
           )}
         </div>
 
-        {/* Task content */}
-        <div className="mt-2">
+        <div className="mt-6">
           {activeView === 'completed' ? (
             <CompletedView onToggle={handleToggle} />
           ) : isInboxView ? (
             <InboxView
               folderId={activeView}
+              filter={inboxFilter}
               onToggle={handleToggle}
               onDelete={handleDelete}
-              onOpenCreate={handleOpenCreate}
               onFirstRowInteract={handleFirstRowInteract}
             />
           ) : (
             <TaskList
               tasks={tasks}
               folderId={activeView}
-              folderName={activeFolderName}
+              folderName={activeFolder?.name || 'Tasks'}
               onToggle={handleToggle}
               onDelete={handleDelete}
-              onOpenCreate={handleOpenCreate}
               onFirstRowInteract={handleFirstRowInteract}
             />
           )}
         </div>
-      </DndContext>
+      </div>
 
       <TaskCreationDialog
         visible={showCreateDialog}
@@ -291,6 +324,6 @@ export function TasksPageClient({
       />
 
       <TaskDetailPanel />
-    </div>
+    </DndContext>
   );
 }

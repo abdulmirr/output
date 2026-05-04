@@ -174,7 +174,7 @@ export async function updateDailyThoughts(date: string, thoughts: string) {
 
 const LogOffSchema = z.object({
   date: DATE_STRING,
-  focusScore: z.number().int().min(1).max(5),
+  focusScore: z.number().int().min(1).max(10),
   reflection: z.string().max(5000),
   tomorrowTasks: z.array(z.string().max(500)).max(10),
 });

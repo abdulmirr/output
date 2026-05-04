@@ -44,5 +44,18 @@ export const FOCUS_BG_COLORS: Record<number, string> = {
   5: 'bg-[#1DB954]',
 };
 
+export const DAY_RATING_TEXT_COLORS: Record<number, string> = {
+  1:  'text-red-600',
+  2:  'text-red-500',
+  3:  'text-orange-500',
+  4:  'text-orange-400',
+  5:  'text-yellow-500',
+  6:  'text-yellow-400',
+  7:  'text-[#8DC63F]',
+  8:  'text-[#8DC63F]',
+  9:  'text-[#1DB954]',
+  10: 'text-[#1DB954]',
+};
+
 export const DEFAULT_TIMER_DURATION = 25 * 60; // 25 minutes in seconds
 export const MAX_BLOCK_DURATION = 12 * 60 * 60; // 12 hours in seconds
