@@ -47,9 +47,6 @@ const VALID_KINDS = new Set<Kind>([
   'all',
 ]);
 
-export const dynamic = 'force-dynamic';
-export const runtime = 'nodejs';
-
 export async function POST(req: Request): Promise<NextResponse> {
   // Auth-gated. We don't gate on OUTPUT_DESKTOP — `npm run dev` doesn't set it
   // (the Next dev server runs separately from Electron there), but we still
