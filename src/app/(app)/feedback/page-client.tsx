@@ -66,10 +66,7 @@ export function FeedbackPageClient() {
 
         <p>
           i&rsquo;m looking for honest feedback and what kind of direction this
-          app should go into. things i was thinking of adding next was a feature
-          to block certain links/apps when you&rsquo;re in a work block and an
-          ai mentor that analyzes your week and gives you advice/feedback based
-          on what it observes.
+          app should go into.
         </p>
 
         <p>
@@ -90,6 +87,36 @@ export function FeedbackPageClient() {
             className="font-medium hover:opacity-80 transition-opacity"
           >
             abdul
+          </a>
+        </p>
+
+        <p>
+          support me on{' '}
+          <a
+            href="https://x.com/creativesoldr"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium hover:opacity-80 transition-opacity"
+          >
+            x
+          </a>
+          ,{' '}
+          <a
+            href="https://www.instagram.com/creativesoldr"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium hover:opacity-80 transition-opacity"
+          >
+            instagram
+          </a>
+          ,{' '}
+          <a
+            href="https://www.linkedin.com/in/abdul-mir-70116b357/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium hover:opacity-80 transition-opacity"
+          >
+            linkedin
           </a>
         </p>
 
@@ -120,9 +147,7 @@ export function FeedbackPageClient() {
 
         <div
           className={cn(
-            'group relative rounded-[6px] ring-1 transition-all bg-background',
-            'ring-foreground/[0.08] focus-within:ring-foreground/25 focus-within:shadow-[0_1px_2px_rgba(0,0,0,0.04),0_8px_32px_-12px_rgba(0,0,0,0.08)]',
-            status === 'error' && 'ring-destructive/40'
+            'group relative rounded-[6px] transition-all bg-background'
           )}
         >
           <textarea

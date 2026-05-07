@@ -1,6 +1,7 @@
 import { cache } from 'react';
 import { cacheLife, cacheTag } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { cachedQuery } from '@/lib/cache/persistent-cache';
 import type { WorkBlock, Task, TaskFolder, DailyLog, DailyTodo, WeeklyTodo, UserProfile, TourProgress, WorkWindow, Habit, HabitEntry, HabitValue } from '@/lib/types';
 import { getLocalDayUtcRange } from '@/lib/utils';
 
@@ -25,18 +26,20 @@ export async function getBlocksForDate(date: string, tzOffsetMinutes = 0): Promi
   cacheTag(TAG.blocks, `${TAG.blocks}:${date}`);
   cacheLife('minutes');
 
-  const supabase = await createClient();
-  const { startUtc, endUtc } = getLocalDayUtcRange(date, tzOffsetMinutes);
-  const { data, error } = await supabase
-    .from('work_blocks')
-    .select('*')
-    .eq('status', 'completed')
-    .gte('start_time', startUtc)
-    .lt('start_time', endUtc)
-    .order('start_time', { ascending: true });
+  return cachedQuery(['blocks-for-date', date, tzOffsetMinutes], async () => {
+    const supabase = await createClient();
+    const { startUtc, endUtc } = getLocalDayUtcRange(date, tzOffsetMinutes);
+    const { data, error } = await supabase
+      .from('work_blocks')
+      .select('*')
+      .eq('status', 'completed')
+      .gte('start_time', startUtc)
+      .lt('start_time', endUtc)
+      .order('start_time', { ascending: true });
 
-  if (error) throw error;
-  return (data || []).map(mapWorkBlock);
+    if (error) throw error;
+    return (data || []).map(mapWorkBlock);
+  });
 }
 
 export async function getAllBlocks(): Promise<WorkBlock[]> {
@@ -44,15 +47,17 @@ export async function getAllBlocks(): Promise<WorkBlock[]> {
   cacheTag(TAG.blocks);
   cacheLife('minutes');
 
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('work_blocks')
-    .select('*')
-    .eq('status', 'completed')
-    .order('start_time', { ascending: false });
+  return cachedQuery(['all-blocks'], async () => {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('work_blocks')
+      .select('*')
+      .eq('status', 'completed')
+      .order('start_time', { ascending: false });
 
-  if (error) throw error;
-  return (data || []).map(mapWorkBlock);
+    if (error) throw error;
+    return (data || []).map(mapWorkBlock);
+  });
 }
 
 export async function getBlocksSince(sinceUtcISO: string): Promise<WorkBlock[]> {
@@ -60,16 +65,18 @@ export async function getBlocksSince(sinceUtcISO: string): Promise<WorkBlock[]> 
   cacheTag(TAG.blocks);
   cacheLife('minutes');
 
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('work_blocks')
-    .select('*')
-    .eq('status', 'completed')
-    .gte('start_time', sinceUtcISO)
-    .order('start_time', { ascending: false });
+  return cachedQuery(['blocks-since', sinceUtcISO], async () => {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('work_blocks')
+      .select('*')
+      .eq('status', 'completed')
+      .gte('start_time', sinceUtcISO)
+      .order('start_time', { ascending: false });
 
-  if (error) throw error;
-  return (data || []).map(mapWorkBlock);
+    if (error) throw error;
+    return (data || []).map(mapWorkBlock);
+  });
 }
 
 export async function getBlocksBetween(startUtcISO: string, endUtcISO: string): Promise<WorkBlock[]> {
@@ -77,17 +84,19 @@ export async function getBlocksBetween(startUtcISO: string, endUtcISO: string): 
   cacheTag(TAG.blocks);
   cacheLife('minutes');
 
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('work_blocks')
-    .select('*')
-    .eq('status', 'completed')
-    .gte('start_time', startUtcISO)
-    .lt('start_time', endUtcISO)
-    .order('start_time', { ascending: true });
+  return cachedQuery(['blocks-between', startUtcISO, endUtcISO], async () => {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('work_blocks')
+      .select('*')
+      .eq('status', 'completed')
+      .gte('start_time', startUtcISO)
+      .lt('start_time', endUtcISO)
+      .order('start_time', { ascending: true });
 
-  if (error) throw error;
-  return (data || []).map(mapWorkBlock);
+    if (error) throw error;
+    return (data || []).map(mapWorkBlock);
+  });
 }
 
 // ── Task Folders ──
@@ -97,14 +106,16 @@ export async function getTaskFolders(): Promise<TaskFolder[]> {
   cacheTag(TAG.folders);
   cacheLife('hours');
 
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('task_folders')
-    .select('*')
-    .order('sort_order', { ascending: true });
+  return cachedQuery(['task-folders'], async () => {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('task_folders')
+      .select('*')
+      .order('sort_order', { ascending: true });
 
-  if (error) throw error;
-  return (data || []).map(mapTaskFolder);
+    if (error) throw error;
+    return (data || []).map(mapTaskFolder);
+  });
 }
 
 // ── Tasks ──
@@ -114,15 +125,17 @@ export async function getTasks(): Promise<Task[]> {
   cacheTag(TAG.tasks);
   cacheLife('minutes');
 
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('tasks')
-    .select('*')
-    .neq('status', 'deleted')
-    .order('sort_order', { ascending: true });
+  return cachedQuery(['tasks'], async () => {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('tasks')
+      .select('*')
+      .neq('status', 'deleted')
+      .order('sort_order', { ascending: true });
 
-  if (error) throw error;
-  return (data || []).map(mapTask);
+    if (error) throw error;
+    return (data || []).map(mapTask);
+  });
 }
 
 export async function getCompletedTasks(): Promise<Task[]> {
@@ -130,15 +143,17 @@ export async function getCompletedTasks(): Promise<Task[]> {
   cacheTag(TAG.tasks);
   cacheLife('minutes');
 
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('tasks')
-    .select('*')
-    .eq('status', 'completed')
-    .order('completed_at', { ascending: false });
+  return cachedQuery(['completed-tasks'], async () => {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('tasks')
+      .select('*')
+      .eq('status', 'completed')
+      .order('completed_at', { ascending: false });
 
-  if (error) throw error;
-  return (data || []).map(mapTask);
+    if (error) throw error;
+    return (data || []).map(mapTask);
+  });
 }
 
 // ── Daily Logs ──
@@ -148,15 +163,17 @@ export async function getDailyLog(date: string): Promise<DailyLog | null> {
   cacheTag(TAG.dailyLogs, `${TAG.dailyLogs}:${date}`);
   cacheLife('minutes');
 
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('daily_logs')
-    .select('*')
-    .eq('date', date)
-    .single();
+  return cachedQuery(['daily-log', date], async () => {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('daily_logs')
+      .select('*')
+      .eq('date', date)
+      .single();
 
-  if (error && error.code !== 'PGRST116') throw error; // PGRST116 = no rows
-  return data ? mapDailyLog(data) : null;
+    if (error && error.code !== 'PGRST116') throw error; // PGRST116 = no rows
+    return data ? mapDailyLog(data) : null;
+  });
 }
 
 export async function getAllDailyLogs(): Promise<Record<string, DailyLog>> {
@@ -164,19 +181,21 @@ export async function getAllDailyLogs(): Promise<Record<string, DailyLog>> {
   cacheTag(TAG.dailyLogs);
   cacheLife('minutes');
 
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('daily_logs')
-    .select('*')
-    .order('date', { ascending: false });
+  return cachedQuery(['all-daily-logs'], async () => {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('daily_logs')
+      .select('*')
+      .order('date', { ascending: false });
 
-  if (error) throw error;
-  const logs: Record<string, DailyLog> = {};
-  (data || []).forEach((row) => {
-    const log = mapDailyLog(row);
-    logs[log.date] = log;
+    if (error) throw error;
+    const logs: Record<string, DailyLog> = {};
+    (data || []).forEach((row) => {
+      const log = mapDailyLog(row);
+      logs[log.date] = log;
+    });
+    return logs;
   });
-  return logs;
 }
 
 export async function getDailyLogsSince(sinceDate: string): Promise<Record<string, DailyLog>> {
@@ -184,20 +203,22 @@ export async function getDailyLogsSince(sinceDate: string): Promise<Record<strin
   cacheTag(TAG.dailyLogs);
   cacheLife('minutes');
 
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('daily_logs')
-    .select('*')
-    .gte('date', sinceDate)
-    .order('date', { ascending: false });
+  return cachedQuery(['daily-logs-since', sinceDate], async () => {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('daily_logs')
+      .select('*')
+      .gte('date', sinceDate)
+      .order('date', { ascending: false });
 
-  if (error) throw error;
-  const logs: Record<string, DailyLog> = {};
-  (data || []).forEach((row) => {
-    const log = mapDailyLog(row);
-    logs[log.date] = log;
+    if (error) throw error;
+    const logs: Record<string, DailyLog> = {};
+    (data || []).forEach((row) => {
+      const log = mapDailyLog(row);
+      logs[log.date] = log;
+    });
+    return logs;
   });
-  return logs;
 }
 
 export async function getDailyLogsBetween(startDate: string, endDate: string): Promise<Record<string, DailyLog>> {
@@ -205,21 +226,23 @@ export async function getDailyLogsBetween(startDate: string, endDate: string): P
   cacheTag(TAG.dailyLogs);
   cacheLife('minutes');
 
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('daily_logs')
-    .select('*')
-    .gte('date', startDate)
-    .lte('date', endDate)
-    .order('date', { ascending: false });
+  return cachedQuery(['daily-logs-between', startDate, endDate], async () => {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('daily_logs')
+      .select('*')
+      .gte('date', startDate)
+      .lte('date', endDate)
+      .order('date', { ascending: false });
 
-  if (error) throw error;
-  const logs: Record<string, DailyLog> = {};
-  (data || []).forEach((row) => {
-    const log = mapDailyLog(row);
-    logs[log.date] = log;
+    if (error) throw error;
+    const logs: Record<string, DailyLog> = {};
+    (data || []).forEach((row) => {
+      const log = mapDailyLog(row);
+      logs[log.date] = log;
+    });
+    return logs;
   });
-  return logs;
 }
 
 // ── Daily Todos ──
@@ -229,15 +252,17 @@ export async function getTodosForDate(date: string): Promise<DailyTodo[]> {
   cacheTag(TAG.dailyTodos, `${TAG.dailyTodos}:${date}`);
   cacheLife('minutes');
 
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('daily_todos')
-    .select('*')
-    .eq('date', date)
-    .order('sort_order', { ascending: true });
+  return cachedQuery(['todos-for-date', date], async () => {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('daily_todos')
+      .select('*')
+      .eq('date', date)
+      .order('sort_order', { ascending: true });
 
-  if (error) throw error;
-  return (data || []).map(mapDailyTodo);
+    if (error) throw error;
+    return (data || []).map(mapDailyTodo);
+  });
 }
 
 export async function getAllDailyTodos(): Promise<DailyTodo[]> {
@@ -245,15 +270,17 @@ export async function getAllDailyTodos(): Promise<DailyTodo[]> {
   cacheTag(TAG.dailyTodos);
   cacheLife('minutes');
 
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('daily_todos')
-    .select('*')
-    .order('date', { ascending: false })
-    .order('sort_order', { ascending: true });
+  return cachedQuery(['all-daily-todos'], async () => {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('daily_todos')
+      .select('*')
+      .order('date', { ascending: false })
+      .order('sort_order', { ascending: true });
 
-  if (error) throw error;
-  return (data || []).map(mapDailyTodo);
+    if (error) throw error;
+    return (data || []).map(mapDailyTodo);
+  });
 }
 
 // ── Weekly Todos ──
@@ -263,15 +290,17 @@ export async function getWeeklyTodos(weekStart: string): Promise<WeeklyTodo[]> {
   cacheTag(TAG.weeklyTodos, `${TAG.weeklyTodos}:${weekStart}`);
   cacheLife('minutes');
 
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('weekly_todos')
-    .select('*')
-    .eq('week_start', weekStart)
-    .order('sort_order', { ascending: true });
+  return cachedQuery(['weekly-todos', weekStart], async () => {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('weekly_todos')
+      .select('*')
+      .eq('week_start', weekStart)
+      .order('sort_order', { ascending: true });
 
-  if (error) throw error;
-  return (data || []).map(mapWeeklyTodo);
+    if (error) throw error;
+    return (data || []).map(mapWeeklyTodo);
+  });
 }
 
 // ── Habits ──
@@ -281,15 +310,17 @@ export async function getHabits(): Promise<Habit[]> {
   cacheTag(TAG.habits);
   cacheLife('minutes');
 
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('habits')
-    .select('*')
-    .order('archived_at', { ascending: true, nullsFirst: true })
-    .order('sort_order', { ascending: true });
+  return cachedQuery(['habits'], async () => {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('habits')
+      .select('*')
+      .order('archived_at', { ascending: true, nullsFirst: true })
+      .order('sort_order', { ascending: true });
 
-  if (error) throw error;
-  return (data || []).map(mapHabit);
+    if (error) throw error;
+    return (data || []).map(mapHabit);
+  });
 }
 
 export async function getHabitEntriesForDate(date: string): Promise<HabitEntry[]> {
@@ -297,14 +328,16 @@ export async function getHabitEntriesForDate(date: string): Promise<HabitEntry[]
   cacheTag(TAG.habitEntries, `${TAG.habitEntries}:${date}`);
   cacheLife('minutes');
 
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('habit_entries')
-    .select('*')
-    .eq('date', date);
+  return cachedQuery(['habit-entries-for-date', date], async () => {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('habit_entries')
+      .select('*')
+      .eq('date', date);
 
-  if (error) throw error;
-  return (data || []).map(mapHabitEntry);
+    if (error) throw error;
+    return (data || []).map(mapHabitEntry);
+  });
 }
 
 export async function getHabitEntriesForRange(
@@ -315,16 +348,18 @@ export async function getHabitEntriesForRange(
   cacheTag(TAG.habitEntries);
   cacheLife('minutes');
 
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from('habit_entries')
-    .select('*')
-    .gte('date', startDate)
-    .lte('date', endDate)
-    .order('date', { ascending: false });
+  return cachedQuery(['habit-entries-for-range', startDate, endDate], async () => {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .from('habit_entries')
+      .select('*')
+      .gte('date', startDate)
+      .lte('date', endDate)
+      .order('date', { ascending: false });
 
-  if (error) throw error;
-  return (data || []).map(mapHabitEntry);
+    if (error) throw error;
+    return (data || []).map(mapHabitEntry);
+  });
 }
 
 // ── Profile ──
@@ -333,18 +368,20 @@ export async function getHabitEntriesForRange(
 // The profile is read once per request via request-level memoization.
 
 export const getProfile = cache(async (): Promise<UserProfile | null> => {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return null;
+  return cachedQuery(['profile'], async () => {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return null;
 
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('*')
-    .eq('id', user.id)
-    .single();
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', user.id)
+      .single();
 
-  if (error) return null;
-  return mapProfile(data);
+    if (error) return null;
+    return mapProfile(data);
+  });
 });
 
 // ── Mappers (DB row → TypeScript interface) ──

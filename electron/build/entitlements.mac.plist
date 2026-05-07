@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!--
+    Hardened Runtime entitlements for Output (com.builtbyabdul.output).
+
+    These are the *minimum* set required for an Electron app that:
+      - uses the V8 JIT (Chromium needs it)
+      - dlopens framework libraries from outside its own bundle (Electron Framework)
+      - spawns a child Node process (the bundled Next.js standalone server)
+      - speaks to Supabase (network)
+
+    We deliberately do NOT add:
+      - com.apple.security.cs.disable-library-validation — would weaken signing
+        and isn't needed for a self-contained app like this.
+      - com.apple.security.device.* — Output doesn't use the camera, microphone,
+        or location.
+      - com.apple.security.network.server — we listen on 127.0.0.1, not on a
+        public port, and macOS doesn't gate loopback under hardened runtime.
+  -->
+
+  <!-- V8 needs writable+executable memory pages to JIT JavaScript. Required
+       by every Electron app under hardened runtime. -->
+  <key>com.apple.security.cs.allow-jit</key>
+  <true/>
+
+  <!-- Required for Electron's renderer / GPU helper processes which create
+       executable memory regions outside the JIT entitlement's narrower scope.
+       Without this, the GPU process crashes on launch with EXC_BAD_ACCESS. -->
+  <key>com.apple.security.cs.allow-unsigned-executable-memory</key>
+  <true/>
+
+  <!-- Lets the app reach Supabase + (eventually) the auto-update feed. The
+       hardened runtime gates outbound network only when the app-sandbox flag
+       is set; we don't sandbox, but include this for future-proofing if we
+       ever opt into the App Sandbox. -->
+  <key>com.apple.security.network.client</key>
+  <true/>
+</dict>
+</plist>

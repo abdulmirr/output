@@ -25,6 +25,22 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // 'standalone' emits a minimal `.next/standalone/server.js` plus the traced
+  // node_modules subset. The Electron desktop app bundles this and runs it as
+  // a child process — see scripts/bundle-next-for-desktop.mjs and
+  // electron/src/main/server-bootstrap.ts. Vercel deploys ignore this output;
+  // it only matters for the desktop build.
+  output: "standalone",
+  // Keep the entire `electron/` sibling project out of the trace. Without
+  // this, after the first `npm run build:mac` produces `electron/release/`,
+  // a subsequent `next build` traces those signed Output.app frameworks and
+  // bundles them recursively into the next standalone output — at which
+  // point electron-builder tries to re-sign the embedded framework and
+  // fails ("bundle format unrecognized"). The Electron app never imports
+  // anything from the web app's tree, so excluding it is safe.
+  outputFileTracingExcludes: {
+    "*": ["electron/**"],
+  },
   cacheComponents: true,
   reactCompiler: true,
   experimental: {

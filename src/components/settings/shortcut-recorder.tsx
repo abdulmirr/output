@@ -13,6 +13,12 @@ interface ShortcutRecorderProps {
   defaultValue: string;
   onChange: (shortcut: string) => void;
   onReset: () => void;
+  /**
+   * A combo to forbid in addition to the always-reserved set (e.g. the OTHER
+   * customisable shortcut's current value, so the user can't accidentally
+   * bind both shortcuts to the same keystroke).
+   */
+  exclude?: string;
 }
 
 export function ShortcutRecorder({
@@ -20,6 +26,7 @@ export function ShortcutRecorder({
   defaultValue,
   onChange,
   onReset,
+  exclude,
 }: ShortcutRecorderProps) {
   const [recording, setRecording] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,7 +49,7 @@ export function ShortcutRecorder({
       e.preventDefault();
       e.stopPropagation();
 
-      if (isReservedShortcut(shortcut)) {
+      if (isReservedShortcut(shortcut, exclude)) {
         setError('That combo is already used by another shortcut.');
         return;
       }
@@ -54,7 +61,7 @@ export function ShortcutRecorder({
 
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [recording, onChange]);
+  }, [recording, onChange, exclude]);
 
   const isCustom = value !== defaultValue;
 

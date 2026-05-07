@@ -82,14 +82,45 @@ export async function forgotPassword(formData: FormData) {
   return { success: 'Check your email for a password reset link.' };
 }
 
-export async function signInWithGoogle() {
+/**
+ * Kicks off the Google OAuth flow. Behaviour differs by surface:
+ *
+ * - Web (default): the action returns the OAuth start URL and the client
+ *   navigates to it (`window.location.href = url`). Supabase redirects back
+ *   to `${NEXT_PUBLIC_SITE_URL}/auth/callback?code=…`, the callback route
+ *   exchanges the code, and the user lands on `/output`.
+ *
+ * - Desktop (`opts.desktop === true`): the redirectTo becomes the custom
+ *   protocol `output://auth/callback`. The client opens the OAuth URL in the
+ *   user's default browser via the preload bridge (`window.outputDesktop.openExternal`).
+ *   After Google sign-in, Supabase redirects the browser to `output://…`,
+ *   macOS hands it off to the Electron main process (see
+ *   electron/src/main/index.ts → app.on('open-url')), which forwards the
+ *   code to the local Next /auth/callback. The session ends up in the
+ *   Electron window's cookie jar — exactly where we want it.
+ *
+ * **Important**: the `output://` redirect URL must be added to the project's
+ * "Redirect URLs" allowlist in Supabase Dashboard → Authentication → URL
+ * Configuration. Otherwise Supabase rejects the OAuth start request.
+ */
+export async function signInWithGoogle(
+  opts: { desktop?: boolean } = {}
+): Promise<{ url?: string; error?: string }> {
   const supabase = await createClient();
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
+
+  const redirectTo = opts.desktop
+    ? 'output://auth/callback'
+    : `${siteUrl}/auth/callback`;
 
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
     options: {
-      redirectTo: `${siteUrl}/auth/callback`,
+      redirectTo,
+      // We need the URL back so the client can decide how to follow it
+      // (in-page navigation vs. shell.openExternal). Without this, Supabase
+      // tries to send a redirect response that we'd have to chase.
+      skipBrowserRedirect: true,
       queryParams: {
         access_type: 'offline',
         prompt: 'consent',
@@ -100,10 +131,10 @@ export async function signInWithGoogle() {
   if (error) {
     return { error: 'Could not sign in with Google. Please try again.' };
   }
-
-  if (data.url) {
-    redirect(data.url);
+  if (!data.url) {
+    return { error: 'Google sign-in returned no URL. Please try again.' };
   }
+  return { url: data.url };
 }
 
 export async function logout() {

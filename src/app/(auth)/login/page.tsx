@@ -24,11 +24,33 @@ export default function LoginPage() {
   async function handleGoogleSignIn() {
     setError(null);
     setIsGooglePending(true);
+    // Detect the desktop app via the preload-injected bridge. When present,
+    // we ask the server action for an `output://auth/callback` redirect URL
+    // and open the Google sign-in flow in the user's default browser. The
+    // browser bounces back to `output://…`, the Electron main process picks
+    // it up (open-url handler) and forwards the code into this same window
+    // — see electron/src/main/index.ts → handleDeepLink.
+    const desktop =
+      typeof window !== 'undefined' && !!window.outputDesktop?.isDesktop;
     try {
-      const result = await signInWithGoogle();
+      const result = await signInWithGoogle({ desktop });
       if (result?.error) {
         setError(result.error);
         setIsGooglePending(false);
+        return;
+      }
+      if (!result?.url) {
+        setError('Could not start Google sign-in. Please try again.');
+        setIsGooglePending(false);
+        return;
+      }
+      if (desktop) {
+        await window.outputDesktop!.openExternal(result.url);
+        // Leave the spinner running — the user is in their browser now.
+        // When the deep link fires we'll either land here as /output (signed
+        // in) or back at /login with an error.
+      } else {
+        window.location.href = result.url;
       }
     } catch {
       setIsGooglePending(false);

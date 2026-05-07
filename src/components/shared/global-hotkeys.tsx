@@ -10,10 +10,11 @@ export function GlobalHotkeys() {
   const { toggle, open, close, activeOverlay } = useOverlayStore();
   const workBlockPhase = useWorkBlockStore((s) => s.phase);
   const selectedTaskId = useTaskStore((s) => s.selectedTaskId);
+  const workBlockShortcut = useShortcutStore((s) => s.workBlockShortcut);
   const addTaskShortcut = useShortcutStore((s) => s.addTaskShortcut);
 
   useHotkeys(
-    'meta+shift+o',
+    workBlockShortcut,
     (e) => {
       e.preventDefault();
       if (workBlockPhase === 'active' || workBlockPhase === 'rating') {
@@ -26,7 +27,8 @@ export function GlobalHotkeys() {
         }
       }
     },
-    { enableOnFormTags: false }
+    { enableOnFormTags: false },
+    [workBlockShortcut]
   );
 
   useHotkeys(

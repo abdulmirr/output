@@ -1,0 +1,75 @@
+appId: com.builtbyabdul.output
+productName: Output
+directories:
+  buildResources: build
+  output: release
+# Custom URL scheme — `output://auth/callback?code=…` is how the OAuth flow
+# (Google sign-in via the user's default browser) hands the auth code back to
+# the desktop app. Generates the LSApplicationURLTypes Info.plist entry.
+protocols:
+  - name: Output
+    schemes:
+      - output
+files:
+  - out/**/*
+  - package.json
+  - resources/**/*
+extraResources:
+  # Tray PNGs — referenced by src/main/tray.ts via process.resourcesPath.
+  - from: resources/trayTemplate.png
+    to: resources/trayTemplate.png
+  - from: resources/trayTemplate@2x.png
+    to: resources/trayTemplate@2x.png
+  # Bundled Next.js standalone server — produced by `npm run build:desktop`
+  # at the repo root (see scripts/bundle-next-for-desktop.mjs). Spawned by
+  # src/main/server-bootstrap.ts as a Node child process at app launch.
+  - from: resources/next-server
+    to: resources/next-server
+asar: true
+# `next-server` ships a node_modules tree for the standalone server. Don't
+# pack it into asar — the child Node process needs to resolve modules from
+# the filesystem, and asar imposes overhead + edge cases for native deps.
+asarUnpack:
+  - resources/next-server/**/*
+mac:
+  category: public.app-category.productivity
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  # Signing: electron-builder picks up the Developer ID Application identity
+  # automatically from the keychain when CSC_NAME or the env vars below aren't
+  # set. We rely on that — see scripts/build-mac.sh for the env it expects:
+  #
+  #   APPLE_TEAM_ID                – 10-char team identifier
+  #   APPLE_API_KEY                – path to the App Store Connect .p8
+  #   APPLE_API_KEY_ID             – key ID (next to the .p8 in the AppStore Connect UI)
+  #   APPLE_API_ISSUER             – issuer ID (top of the same page)
+  #
+  # `identity: null` would skip signing entirely; we want signing on, so leave
+  # it unset and let electron-builder find the Developer ID cert.
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  notarize: false  # We notarize via electron-notarize hook below — the
+                   # built-in flag uses a deprecated altool path.
+  extendInfo:
+    # NOTE: `LSUIElement: true` was set when this was a menu-bar-only app.
+    # Removed deliberately — the unified app has a main window with a dock
+    # icon. The tray icon still appears in the menu bar; macOS supports both
+    # surfaces simultaneously.
+    NSHighResolutionCapable: true
+
+afterSign: scripts/notarize.cjs
+
+# Auto-update feed. electron-updater consumes this same publish block at
+# runtime to figure out where to look for `latest-mac.yml`. Keep the values in
+# sync with the GitHub repo coordinates.
+publish:
+  - provider: github
+    owner: abdulmirr
+    repo: output
+    # `releaseType: release` — only stable releases trigger updates. Drafts and
+    # prereleases are ignored, which lets us cut a draft, test it locally, and
+    # only "publish" once we're sure.
+    releaseType: release

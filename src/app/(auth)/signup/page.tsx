@@ -24,11 +24,26 @@ export default function SignupPage() {
   async function handleGoogleSignIn() {
     setError(null);
     setIsGooglePending(true);
+    // Same desktop-aware flow as /login — see the comment there for the full
+    // OAuth path through `output://auth/callback`.
+    const desktop =
+      typeof window !== 'undefined' && !!window.outputDesktop?.isDesktop;
     try {
-      const result = await signInWithGoogle();
+      const result = await signInWithGoogle({ desktop });
       if (result?.error) {
         setError(result.error);
         setIsGooglePending(false);
+        return;
+      }
+      if (!result?.url) {
+        setError('Could not start Google sign-in. Please try again.');
+        setIsGooglePending(false);
+        return;
+      }
+      if (desktop) {
+        await window.outputDesktop!.openExternal(result.url);
+      } else {
+        window.location.href = result.url;
       }
     } catch {
       setIsGooglePending(false);

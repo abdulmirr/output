@@ -5,6 +5,8 @@ import type { Habit, HabitEntry } from '@/lib/types';
 import { HabitCell } from '@/components/habits/habit-cell';
 import { HabitIcon } from '@/lib/habits/icons';
 import { computeStreaks } from '@/lib/habits/streak';
+import { Flame } from 'lucide-react';
+import { useTourTarget } from '@/components/tour/use-tour';
 
 interface WeeklyHabitsProps {
   habits: Habit[];
@@ -21,6 +23,7 @@ export function WeeklyHabits({
   weekDateStrings,
   todayStr,
 }: WeeklyHabitsProps) {
+  const tourRef = useTourTarget('week.weekly-habits');
   const visibleHabits = useMemo(() => habits.filter((h) => !h.archivedAt), [habits]);
 
   const entryMap = useMemo(() => {
@@ -36,10 +39,23 @@ export function WeeklyHabits({
     [habits, entries, todayStr],
   );
 
-  if (visibleHabits.length === 0) return null;
+  if (visibleHabits.length === 0) {
+    // Keep the section mounted so the product tour can anchor on it. Renders
+    // a soft placeholder until the user adds their first habit.
+    return (
+      <section ref={tourRef} className="space-y-3">
+        <h2 className="text-sm font-normal uppercase tracking-wider text-foreground/70">
+          Habits
+        </h2>
+        <p className="text-xs font-light text-foreground/40">
+          No habits yet — add one on the Habits tab to see your week here.
+        </p>
+      </section>
+    );
+  }
 
   return (
-    <section className="space-y-4">
+    <section ref={tourRef} className="space-y-4">
       <h2 className="text-sm font-normal uppercase tracking-wider text-foreground/70">
         Habits
       </h2>
@@ -85,9 +101,17 @@ export function WeeklyHabits({
                 <span className="text-xs font-light truncate text-foreground/90">
                   {habit.name}
                 </span>
-                {streak >= 2 && (
-                  <span className="text-[10px] font-mono text-foreground/50 tabular-nums shrink-0">
-                    🔥{streak}
+                {habit.type === 'checkbox' && streak >= 2 && (
+                  <span
+                    className="inline-flex items-center gap-0.5 text-[10px] font-mono text-foreground/50 tabular-nums shrink-0"
+                    title={`${streak}-day streak`}
+                  >
+                    <Flame
+                      className="h-3 w-3"
+                      strokeWidth={1.75}
+                      aria-hidden
+                    />
+                    {streak}
                   </span>
                 )}
               </div>

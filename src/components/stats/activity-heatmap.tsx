@@ -13,7 +13,9 @@ interface ActivityHeatmapProps {
 
 const CELL_SIZE = 13;
 const CELL_GAP = 3;
-const WEEKS_TO_SHOW = 39; // ~9 months
+const COL_WIDTH = CELL_SIZE + CELL_GAP;
+const DAY_LABELS_WIDTH = 28;
+const WEEKS_TO_SHOW = 30; // ~7 months — sized to fit the insights dialog without horizontal scroll
 const DAY_LABELS = ['', 'Mon', '', 'Wed', '', 'Fri', ''];
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -88,74 +90,72 @@ export function ActivityHeatmap({ days }: ActivityHeatmapProps) {
   }, []);
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col items-center gap-4">
       <TooltipProvider>
-        <div className="overflow-x-auto">
-          <div className="inline-flex flex-col gap-0">
-            {/* Month labels */}
-            <div className="flex mb-2" style={{ paddingLeft: 32 }}>
-              {grid.monthLabels.map((m, i) => (
+        <div className="inline-flex flex-col gap-0">
+          {/* Month labels — absolutely positioned so each lands exactly above its week column */}
+          <div className="relative mb-2" style={{ height: 12 }}>
+            {grid.monthLabels.map((m, i) => (
+              <span
+                key={i}
+                className="absolute text-[10px] font-mono uppercase tracking-wider text-foreground/30 select-none whitespace-nowrap"
+                style={{
+                  left: DAY_LABELS_WIDTH + m.weekIndex * COL_WIDTH,
+                  top: 0,
+                }}
+              >
+                {m.label}
+              </span>
+            ))}
+          </div>
+
+          {/* Grid */}
+          <div className="flex gap-0">
+            {/* Day labels */}
+            <div
+              className="flex flex-col justify-between shrink-0"
+              style={{ width: DAY_LABELS_WIDTH, height: 7 * COL_WIDTH - CELL_GAP }}
+            >
+              {DAY_LABELS.map((label, i) => (
                 <span
                   key={i}
-                  className="text-[10px] font-mono uppercase tracking-wider text-foreground/30 select-none"
-                  style={{
-                    position: 'relative',
-                    left: m.weekIndex * (CELL_SIZE + CELL_GAP),
-                  }}
+                  className="text-[10px] font-mono text-foreground/30 leading-none select-none"
+                  style={{ height: CELL_SIZE, display: 'flex', alignItems: 'center' }}
                 >
-                  {m.label}
+                  {label}
                 </span>
               ))}
             </div>
 
-            {/* Grid */}
-            <div className="flex gap-0">
-              {/* Day labels */}
-              <div
-                className="flex flex-col justify-between shrink-0"
-                style={{ width: 28, height: 7 * (CELL_SIZE + CELL_GAP) - CELL_GAP }}
-              >
-                {DAY_LABELS.map((label, i) => (
-                  <span
-                    key={i}
-                    className="text-[10px] font-mono text-foreground/30 leading-none select-none"
-                    style={{ height: CELL_SIZE, display: 'flex', alignItems: 'center' }}
-                  >
-                    {label}
-                  </span>
-                ))}
-              </div>
+            {/* Cells */}
+            <div className="flex" style={{ gap: CELL_GAP }}>
+              {grid.weeks.map((week, wi) => (
+                <div key={wi} className="flex flex-col" style={{ gap: CELL_GAP }}>
+                  {/* Pad the first week if it doesn't start on Sunday */}
+                  {wi === 0 &&
+                    Array.from({ length: 7 - week.length }).map((_, i) => (
+                      <div key={`pad-${i}`} style={{ width: CELL_SIZE, height: CELL_SIZE }} />
+                    ))}
+                  {week.map((cell) => {
+                    const dayData = days[cell.dateStr];
+                    const color = getHeatmapColor(dayData);
+                    const isToday = cell.dateStr === grid.todayStr;
 
-              {/* Cells */}
-              <div className="flex" style={{ gap: CELL_GAP }}>
-                {grid.weeks.map((week, wi) => (
-                  <div key={wi} className="flex flex-col" style={{ gap: CELL_GAP }}>
-                    {/* Pad the first week if it doesn't start on Sunday */}
-                    {wi === 0 &&
-                      Array.from({ length: 7 - week.length }).map((_, i) => (
-                        <div key={`pad-${i}`} style={{ width: CELL_SIZE, height: CELL_SIZE }} />
-                      ))}
-                    {week.map((cell) => {
-                      const dayData = days[cell.dateStr];
-                      const color = getHeatmapColor(dayData);
-                      const isToday = cell.dateStr === grid.todayStr;
-
-                      return (
-                        <Tooltip key={cell.dateStr}>
-                          <TooltipTrigger
-                            className={`rounded-[3px] cursor-pointer transition-all hover:ring-1 hover:ring-foreground/20 ${color} ${isToday ? 'ring-1 ring-foreground/30' : ''}`}
-                            style={{ width: CELL_SIZE, height: CELL_SIZE }}
-                            onClick={() => router.push(`/output?date=${cell.dateStr}`)}
-                          />
-                          <TooltipContent side="top">
-                            <HeatmapTooltip date={cell.date} dayData={dayData} />
-                          </TooltipContent>
-                        </Tooltip>
-                      );
-                    })}
-                  </div>
-                ))}
-              </div>
+                    return (
+                      <Tooltip key={cell.dateStr}>
+                        <TooltipTrigger
+                          className={`rounded-[3px] cursor-pointer transition-all hover:ring-1 hover:ring-foreground/20 ${color} ${isToday ? 'ring-1 ring-foreground/30' : ''}`}
+                          style={{ width: CELL_SIZE, height: CELL_SIZE }}
+                          onClick={() => router.push(`/output?date=${cell.dateStr}`)}
+                        />
+                        <TooltipContent side="top">
+                          <HeatmapTooltip date={cell.date} dayData={dayData} />
+                        </TooltipContent>
+                      </Tooltip>
+                    );
+                  })}
+                </div>
+              ))}
             </div>
           </div>
         </div>

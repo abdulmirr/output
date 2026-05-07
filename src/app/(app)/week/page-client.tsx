@@ -64,6 +64,11 @@ export function WeekPageClient({
   }, [weekStartDate]);
   const weekDateStrings = useMemo(() => weekDates.map(toLocalDateStr), [weekDates]);
   const isCurrentWeek = weekStart === currentMonday;
+  const weeksFromCurrent = useMemo(() => {
+    const cur = dateStrToLocalDate(currentMonday);
+    const diffMs = weekStartDate.getTime() - cur.getTime();
+    return Math.round(diffMs / (1000 * 60 * 60 * 24 * 7));
+  }, [weekStartDate, currentMonday]);
   const deltas = useMemo(() => computeWeekDeltas(data.days, weekStartDate), [data.days, weekStartDate]);
 
   const handlePrev = () => {
@@ -77,41 +82,47 @@ export function WeekPageClient({
   };
 
   return (
-    <div className="space-y-12 md:space-y-14">
-      <WeekHeader
-        weekStart={weekStartDate}
-        isCurrentWeek={isCurrentWeek}
-        onPrev={handlePrev}
-        onNext={handleNext}
-        onToday={handleToday}
-        insightsData={data}
-      />
+    // Scale the entire week page by 10%. CSS `zoom` scales text, components,
+    // spacing, and the container width uniformly — making the visible column
+    // appear ~792px wide (720 × 1.1) without restructuring the shared layout.
+    <div style={{ zoom: 1.1 }}>
+      <div className="space-y-12 md:space-y-14">
+        <WeekHeader
+          weekStart={weekStartDate}
+          isCurrentWeek={isCurrentWeek}
+          weeksFromCurrent={weeksFromCurrent}
+          onPrev={handlePrev}
+          onNext={handleNext}
+          onToday={handleToday}
+          insightsData={data}
+        />
 
-      <WeeklyTodos initialTodos={weeklyTodos} weekStart={weekStart} />
+        <WeeklyTodos initialTodos={weeklyTodos} weekStart={weekStart} />
 
-      <div className="h-px bg-foreground/[0.06]" />
+        <div className="h-px bg-foreground/[0.06]" />
 
-      <WeeklyStatsStrip
-        weekDateStrings={weekDateStrings}
-        days={data.days}
-        deltas={deltas}
-      />
+        <WeeklyStatsStrip
+          weekDateStrings={weekDateStrings}
+          days={data.days}
+          deltas={deltas}
+        />
 
-      <DayCardRow
-        weekDates={weekDates}
-        weekDateStrings={weekDateStrings}
-        days={data.days}
-        todayStr={todayStr}
-      />
+        <DayCardRow
+          weekDates={weekDates}
+          weekDateStrings={weekDateStrings}
+          days={data.days}
+          todayStr={todayStr}
+        />
 
-      <div className="h-px bg-foreground/[0.06]" />
+        <div className="h-px bg-foreground/[0.06]" />
 
-      <WeeklyHabits
-        habits={habits}
-        entries={habitEntries}
-        weekDateStrings={weekDateStrings}
-        todayStr={todayStr}
-      />
+        <WeeklyHabits
+          habits={habits}
+          entries={habitEntries}
+          weekDateStrings={weekDateStrings}
+          todayStr={todayStr}
+        />
+      </div>
     </div>
   );
 }

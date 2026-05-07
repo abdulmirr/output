@@ -17,18 +17,18 @@ const navItems = [
 
 const HYPE_PHRASES = [
   'time to get back to work!',
-  'you are a sexy, productive beast',
+  "you're a sexy, productive beast",
   'stay locked in!',
-  'you are an academic weapon',
+  "you're an academic weapon",
   'your future self is proud of you',
   "you're built different",
   'bro why are you looking at your own profile',
-  "productive ppl don't check their profile just saying",
-  'the work needs doing. no one else will do it. get back to work.',
-  "you're one deep work session away from pure joy",
-  'ambient playlist on. espresso on the desk. time to LOCK IN!!!',
-  "i'm proud of you for wanting to improve. keep going.",
-  'you are HIM. today will be the best day ever!!!',
+  'the work needs doing. get back to work.',
+  "you're one deep work session away from happiness",
+  'ambient playlist on. espresso in your veins. time to LOCK IN!!!',
+  "i'm proud of you for wanting to focus. keep going.",
+  "you're HIM. today will be the best day ever!!!",
+  "follow Abdul on socials, he's a pretty cool guy",
 ];
 
 export function TopNav({ userSlot }: { userSlot: React.ReactNode }) {
@@ -64,9 +64,12 @@ export function TopNav({ userSlot }: { userSlot: React.ReactNode }) {
   return (
     <header className="fixed top-0 left-0 right-0 z-50 h-14 bg-background">
       <div className="h-full grid grid-cols-3 items-center px-4 sm:px-6">
-        {/* Left: profile */}
+        {/* Left: profile.
+            `[.mac-desktop_&]:ml-16` pushes the avatar right by 64px when running
+            inside the Mac desktop wrapper, so it doesn't sit under the system
+            traffic-light buttons (which the wrapper inset-positions at x≈12). */}
         <div
-          className="group relative justify-self-start min-w-0"
+          className="group relative justify-self-start min-w-0 [.mac-desktop_&]:ml-16"
           onMouseEnter={pickPhrase}
         >
           <Link

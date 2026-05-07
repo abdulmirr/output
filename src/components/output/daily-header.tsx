@@ -24,6 +24,7 @@ export function DailyHeader({ date }: DailyHeaderProps) {
   const workBlockPhase = useWorkBlockStore((s) => s.phase);
   const activeBlock = useWorkBlockStore((s) => s.activeBlock);
   const startBtnRef = useTourTarget('output.start-block-cta');
+  const manualAddBtnRef = useTourTarget('output.manual-add-button');
   const isActive = workBlockPhase === 'active' || workBlockPhase === 'rating';
   const router = useRouter();
 
@@ -57,6 +58,10 @@ export function DailyHeader({ date }: DailyHeaderProps) {
     }
   };
 
+  const handleManualAdd = () => {
+    window.dispatchEvent(new CustomEvent('output:open-manual-add'));
+  };
+
   const handleRestore = () => {
     useWorkBlockStore.getState().restore();
     openOverlay('work-block');
@@ -77,9 +82,9 @@ export function DailyHeader({ date }: DailyHeaderProps) {
             className="absolute -left-7 text-foreground/20 hover:text-foreground/60 transition-colors"
             title="Previous day"
           >
-            <ChevronLeft className="h-5 w-5" />
+            <ChevronLeft className="h-[18px] w-[18px]" strokeWidth={1.5} />
           </button>
-          <h1 className="text-xl md:text-2xl font-light tracking-tight">
+          <h1 className="text-[23px] md:text-[27.5px] font-[350] tracking-tight">
             {dateLabel}
           </h1>
           <button
@@ -87,7 +92,7 @@ export function DailyHeader({ date }: DailyHeaderProps) {
             className="ml-2 text-foreground/20 hover:text-foreground/60 transition-colors"
             title="Next day"
           >
-            <ChevronRight className="h-5 w-5" />
+            <ChevronRight className="h-[18px] w-[18px]" strokeWidth={1.5} />
           </button>
         </div>
 
@@ -102,14 +107,22 @@ export function DailyHeader({ date }: DailyHeaderProps) {
               onClick={handleRestore}
             />
           ) : isToday ? (
-            <div className="relative">
+            <div className="relative flex items-center gap-2">
+              <button
+                ref={manualAddBtnRef}
+                onClick={handleManualAdd}
+                className="rounded-lg bg-foreground/[0.06] text-foreground/70 px-4 py-1.5 text-sm font-medium hover:bg-foreground/[0.1] hover:text-foreground transition-colors"
+                title="Add work block manually"
+              >
+                + Add
+              </button>
               <button
                 ref={startBtnRef}
                 onClick={handleStartWorkBlock}
                 className="rounded-lg bg-foreground text-background px-4 py-1.5 text-sm font-medium hover:bg-foreground/90 transition-colors shadow-sm"
-                title="Start work block"
+                title="Start work"
               >
-                + Start work block
+                + Start work
               </button>
               <span className="absolute top-full right-0 mt-1.5 text-[11px] text-foreground/40 font-mono whitespace-nowrap">
                 Cmd+Shift+O
@@ -120,7 +133,7 @@ export function DailyHeader({ date }: DailyHeaderProps) {
       </div>
 
       {/* Weekday label — below the date */}
-      <p className="text-xs font-mono uppercase tracking-wider text-foreground/40 mt-2">
+      <p className="text-xs font-mono uppercase tracking-wider text-foreground/40 mt-1">
         {weekday}
       </p>
     </div>

@@ -76,9 +76,22 @@ src/
   components/      # UI components
   lib/
     supabase/      # Supabase browser + server clients
-supabase-schema.sql       # Full schema — run this first
-supabase-migrations.sql   # Incremental migrations
+electron/                  # macOS desktop app (window wrapper + menu bar popups)
+supabase-schema.sql        # Full schema — run this first
+supabase-migrations.sql    # Incremental migrations
 ```
+
+## Desktop app
+
+The macOS desktop app lives in [`electron/`](./electron). It's a single unified app that gives you both the full web app in a window (with a dock icon) and a menu bar tray with quick-add popups (`⌘⇧O` start work block, `⌘⇧U` add task) that work from anywhere on macOS.
+
+```bash
+# Build a fresh .dmg
+npm run build:desktop          # bundles the Next standalone server
+cd electron && npm run build:mac
+```
+
+See [`electron/README.md`](./electron/README.md) for full setup, hotkey customization, and architecture notes.
 
 ## License
 

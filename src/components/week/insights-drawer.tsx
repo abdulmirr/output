@@ -43,7 +43,7 @@ export function InsightsDrawer({ data }: InsightsDrawerProps) {
               <h3 className="text-xs font-mono uppercase tracking-wider text-foreground/40">
                 Activity
               </h3>
-              <div className="overflow-x-auto -mx-2 px-2">
+              <div className="-mx-2 px-2 overflow-x-auto sm:overflow-x-visible">
                 <ActivityHeatmap days={data.days} />
               </div>
             </section>

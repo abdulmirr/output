@@ -18,10 +18,11 @@ export function KeyboardShortcutsDialog({
   open,
   onOpenChange,
 }: KeyboardShortcutsDialogProps) {
+  const workBlockShortcut = useShortcutStore((s) => s.workBlockShortcut);
   const addTaskShortcut = useShortcutStore((s) => s.addTaskShortcut);
 
   const shortcuts = [
-    { keys: ['Cmd', 'Shift', 'O'], description: 'Start / show work block' },
+    { keys: formatShortcutText(workBlockShortcut).split('+'), description: 'Start / show work block' },
     { keys: formatShortcutText(addTaskShortcut).split('+'), description: 'Add a new task' },
     { keys: ['Cmd', '/'], description: 'Show keyboard shortcuts' },
     { keys: ['Esc'], description: 'Close overlay / minimize' },

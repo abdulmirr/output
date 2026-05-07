@@ -1,15 +1,14 @@
 'use client';
 
 import { OutputBlockCard } from './output-block-card';
-import { Plus } from 'lucide-react';
-import { useRef, useState, useTransition, useEffect } from 'react';
+import { useState, useTransition, useEffect } from 'react';
 import { WorkBlockDetailPanel } from './work-block-detail-panel';
 import { addManualBlock, removeWorkBlock } from '@/app/(app)/output/actions';
-import { parseTimeRange } from './time-picker-dropdown';
+import { ManualAddPanel, type ManualAddPayload } from './manual-add-panel';
+import { Portal } from '@/components/shared/portal';
 import { toast } from 'sonner';
 import type { WorkBlock } from '@/lib/types';
 import { formatDuration } from '@/lib/utils';
-import { useTourTarget } from '@/components/tour/use-tour';
 
 interface OutputSectionProps {
   initialBlocks: WorkBlock[];
@@ -18,18 +17,10 @@ interface OutputSectionProps {
 
 export function OutputSection({ initialBlocks, date }: OutputSectionProps) {
   const [isAdding, setIsAdding] = useState(false);
-  const [startInput, setStartInput] = useState('');
-  const [endInput, setEndInput] = useState('');
-  const [titleInput, setTitleInput] = useState('');
-  const [focusScore, setFocusScore] = useState<number | null>(null);
-  const endRef = useRef<HTMLInputElement>(null);
-  const titleRef = useRef<HTMLInputElement>(null);
-  const formRef = useRef<HTMLDivElement>(null);
   const [showDurations, setShowDurations] = useState(false);
   const [showRatingLabels, setShowRatingLabels] = useState(false);
   const [editBlockId, setEditBlockId] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
-  const manualBtnRef = useTourTarget('output.manual-add-button');
 
   const [blocks, setBlocks] = useState(initialBlocks);
 
@@ -38,92 +29,57 @@ export function OutputSection({ initialBlocks, date }: OutputSectionProps) {
     if (!isPending) setBlocks(initialBlocks);
   }, [initialBlocks]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Close the add form on outside click only when nothing has been entered
+  // Listen for the header's "+ Add" trigger to open the manual-add panel
   useEffect(() => {
-    if (!isAdding) return;
-    const handler = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (formRef.current?.contains(target)) return;
-      if (titleInput.trim() || startInput.trim() || endInput.trim()) return;
-      resetAdd();
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [isAdding, titleInput, startInput, endInput]); // eslint-disable-line react-hooks/exhaustive-deps
+    const handler = () => setIsAdding(true);
+    window.addEventListener('output:open-manual-add', handler);
+    return () => window.removeEventListener('output:open-manual-add', handler);
+  }, []);
 
   const sortByTime = (arr: WorkBlock[]) =>
     [...arr].sort((a, b) => a.startTime.getTime() - b.startTime.getTime());
 
-  const resetAdd = () => {
-    setIsAdding(false);
-    setStartInput('');
-    setEndInput('');
-    setTitleInput('');
-    setFocusScore(null);
-  };
+  const handleManualAddSave = (payload: ManualAddPayload) => {
+    const start = new Date(payload.startISO);
+    const end = payload.endISO ? new Date(payload.endISO) : null;
 
-  const handleSaveNew = () => {
-    if (!titleInput.trim()) return;
-
-    const hasTimeInput = !!startInput.trim() || !!endInput.trim();
-    const { start: parsedStart, end: parsedEnd } = parseTimeRange(startInput, endInput);
-
-    if (hasTimeInput && (!parsedStart || !parsedEnd)) return;
-
-    const base = date ? new Date(date + 'T12:00:00') : new Date();
-
-    let start: Date;
-    let end: Date | null = null;
-
-    if (parsedStart && parsedEnd) {
-      const [sh, sm] = parsedStart.split(':').map(Number);
-      const [eh, em] = parsedEnd.split(':').map(Number);
-      start = new Date(base.getFullYear(), base.getMonth(), base.getDate(), sh, sm);
-      end = new Date(base.getFullYear(), base.getMonth(), base.getDate(), eh, em);
-
-      if (end <= start) {
-        toast.error('End time must be after start time');
-        return;
-      }
-    } else {
-      start = new Date(base.getFullYear(), base.getMonth(), base.getDate(), 12, 0);
+    if (end && end <= start) {
+      toast.error('End time must be after start time');
+      return;
     }
 
-    const title = titleInput.trim();
-    const score = focusScore;
     const tempId = `temp-${Date.now()}`;
     const tempBlock: WorkBlock = {
       id: tempId,
-      title,
+      title: payload.title,
       startTime: start,
       endTime: end,
       duration: end ? Math.round((end.getTime() - start.getTime()) / 1000) : 0,
       type: 'stopwatch',
       plannedDuration: null,
-      focusScore: score,
+      focusScore: payload.focusScore,
       thoughts: null,
       status: 'completed',
       quality: null,
       createdAt: new Date(),
     };
 
-    setBlocks(prev => sortByTime([...prev, tempBlock]));
-    resetAdd();
+    setBlocks((prev) => sortByTime([...prev, tempBlock]));
 
     startTransition(async () => {
       const result = await addManualBlock({
-        title,
-        startTime: start.toISOString(),
-        endTime: end ? end.toISOString() : null,
-        focusScore: score,
+        title: payload.title,
+        startTime: payload.startISO,
+        endTime: payload.endISO,
+        focusScore: payload.focusScore,
         thoughts: null,
       });
       if (result?.error) {
         toast.error(result.error);
-        setBlocks(prev => prev.filter(b => b.id !== tempId));
+        setBlocks((prev) => prev.filter((b) => b.id !== tempId));
       } else {
-        setBlocks(prev =>
-          prev.map(b =>
+        setBlocks((prev) =>
+          prev.map((b) =>
             b.id === tempId
               ? { ...b, id: result.id!, createdAt: new Date(result.createdAt!) }
               : b
@@ -154,6 +110,13 @@ export function OutputSection({ initialBlocks, date }: OutputSectionProps) {
 
   return (
     <div className="space-y-2">
+      <ManualAddPanel
+        open={isAdding}
+        date={date}
+        onSave={handleManualAddSave}
+        onClose={() => setIsAdding(false)}
+      />
+
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-normal uppercase tracking-wider text-foreground/70">
           Output
@@ -188,98 +151,12 @@ export function OutputSection({ initialBlocks, date }: OutputSectionProps) {
         </div>
       )}
 
-      {isAdding ? (
-        <div
-          ref={formRef}
-          className="mt-2 -ml-1 pl-1 space-y-2"
-        >
-          <input
-            ref={titleRef}
-            value={titleInput}
-            onChange={(e) => setTitleInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                handleSaveNew();
-              }
-              if (e.key === 'Escape') resetAdd();
-            }}
-            placeholder="What did you work on?"
-            className="w-full text-sm bg-transparent outline-none border-b border-border/40 focus:border-border pb-0.5 placeholder:text-muted-foreground/40"
-            autoFocus
-            autoComplete="off"
-          />
-          <div className="flex items-center gap-2">
-            <input
-              value={startInput}
-              onChange={(e) => setStartInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  endRef.current?.focus();
-                }
-                if (e.key === 'Escape') resetAdd();
-              }}
-              placeholder="Start (9am)"
-              className="w-24 text-sm bg-transparent outline-none border-b border-border/40 focus:border-border pb-0.5 placeholder:text-muted-foreground/40"
-              autoComplete="off"
-            />
-            <span className="text-muted-foreground/40 text-sm">→</span>
-            <input
-              ref={endRef}
-              value={endInput}
-              onChange={(e) => setEndInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  handleSaveNew();
-                }
-                if (e.key === 'Escape') resetAdd();
-              }}
-              placeholder="End (11am)"
-              className="w-24 text-sm bg-transparent outline-none border-b border-border/40 focus:border-border pb-0.5 placeholder:text-muted-foreground/40"
-              autoComplete="off"
-            />
-            <div className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground">
-              <span className="mr-1">Focus:</span>
-              {[1, 2, 3, 4, 5].map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  onClick={() => setFocusScore(n)}
-                  className={`px-1.5 py-0.5 rounded font-mono transition-colors ${
-                    focusScore === n
-                      ? 'bg-foreground/[0.06] text-foreground/60'
-                      : 'text-foreground/30 hover:text-foreground/60'
-                  }`}
-                >
-                  {n}
-                </button>
-              ))}
-              {focusScore !== null && (
-                <button
-                  type="button"
-                  onClick={() => setFocusScore(null)}
-                  className="ml-1 text-muted-foreground/50 hover:text-foreground"
-                >
-                  clear
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      ) : (
-        <button
-          ref={manualBtnRef}
-          onClick={() => setIsAdding(true)}
-          className="flex items-center justify-center w-6 h-6 rounded text-foreground/30 hover:text-foreground/60 transition-colors mt-2 -ml-1"
-          title="Add block manually"
-        >
-          <Plus className="h-4 w-4" />
-        </button>
-      )}
-
-      <WorkBlockDetailPanel block={editBlock} onClose={() => setEditBlockId(null)} />
+      {/* Portaled so its `position: fixed` (right-0) docks to the viewport
+          even when an ancestor uses CSS `zoom` (which would otherwise become
+          the containing block for fixed descendants). */}
+      <Portal>
+        <WorkBlockDetailPanel block={editBlock} onClose={() => setEditBlockId(null)} />
+      </Portal>
     </div>
   );
 }

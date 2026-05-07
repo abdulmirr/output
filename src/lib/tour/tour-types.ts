@@ -5,7 +5,7 @@ import type { TourStage } from '@/lib/types';
  * Compared against `profiles.tour_version`; when the user's stored version is
  * lower, the tour-provider auto-restarts the tour and writes the new value.
  */
-export const CURRENT_TOUR_VERSION = 1;
+export const CURRENT_TOUR_VERSION = 2;
 
 export type AdvanceTrigger = 'click-target' | 'action' | 'manual';
 

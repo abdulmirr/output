@@ -1,0 +1,43 @@
+{
+  "name": "output-desktop",
+  "version": "0.1.0",
+  "description": "Output menu bar app — start work blocks and add tasks from anywhere on macOS.",
+  "main": "out/main/index.js",
+  "private": true,
+  "scripts": {
+    "dev": "ELECTRON_RUN_AS_NODE= electron-vite dev",
+    "build": "ELECTRON_RUN_AS_NODE= electron-vite build",
+    "build:mac": "ELECTRON_RUN_AS_NODE= SKIP_NOTARIZE=1 electron-vite build && ELECTRON_RUN_AS_NODE= SKIP_NOTARIZE=1 electron-builder --mac",
+    "release:mac": "./scripts/build-mac.sh",
+    "release:mac:publish": "./scripts/build-mac.sh --publish always",
+    "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
+    "typecheck:web": "tsc --noEmit -p tsconfig.web.json",
+    "typecheck": "npm run typecheck:node && npm run typecheck:web",
+    "lint": "echo 'no lint configured'"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.100.0",
+    "@types/ws": "^8.18.1",
+    "electron-log": "^5.4.3",
+    "electron-store": "^8.2.0",
+    "electron-updater": "^6.8.3",
+    "lucide-react": "^1.7.0",
+    "ws": "^8.20.0"
+  },
+  "devDependencies": {
+    "@electron/notarize": "^3.1.1",
+    "@tailwindcss/vite": "^4.0.0",
+    "@types/node": "^20.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0",
+    "electron-vite": "^4.0.0",
+    "react": "^19.2.4",
+    "react-dom": "^19.2.4",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^5.4.0",
+    "vite": "^7.0.0"
+  }
+}

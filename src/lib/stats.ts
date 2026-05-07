@@ -7,6 +7,7 @@ export interface DayStats {
   earliestStart: Date | null;
   blockCount: number;
   weightedFocusScore: number | null; // duration-weighted avg focusScore 1-5
+  notes: string | null; // daily_logs.daily_thoughts, null when empty
 }
 
 export interface StatsTiles {
@@ -59,6 +60,7 @@ export function computeStats(
         earliestStart: null,
         blockCount: 0,
         weightedFocusScore: null,
+        notes: null,
       };
     }
 
@@ -76,13 +78,27 @@ export function computeStats(
     }
   }
 
-  // Merge daily logs (ratings)
+  // Merge daily logs (ratings + notes)
   for (const [dateKey, log] of Object.entries(logs)) {
+    const trimmedNotes = log.dailyThoughts?.trim() ?? '';
+    const notesValue = trimmedNotes.length > 0 ? log.dailyThoughts : null;
+
     if (!days[dateKey]) {
-      // Day has a log but no blocks — don't create a stats entry with 0 hours
-      continue;
+      // Day has a log but no blocks. Only synthesize an entry if there's
+      // user-visible content (rating or notes) worth surfacing on the day card.
+      if (log.dailyFocusScore === null && !notesValue) continue;
+      days[dateKey] = {
+        totalSeconds: 0,
+        byFocus: {},
+        dailyRating: null,
+        earliestStart: null,
+        blockCount: 0,
+        weightedFocusScore: null,
+        notes: null,
+      };
     }
     days[dateKey].dailyRating = log.dailyFocusScore;
+    days[dateKey].notes = notesValue;
   }
 
   // Compute weighted focus score per day

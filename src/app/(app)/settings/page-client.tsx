@@ -16,6 +16,10 @@ import { useShortcutStore } from '@/stores/shortcut-store';
 import { useProfileStore } from '@/stores/profile-store';
 import { useTourStore } from '@/stores/tour-store';
 import { HOTKEYS } from '@/lib/constants';
+import {
+  acceleratorToWebShortcut,
+  webShortcutToAccelerator,
+} from '@/lib/shortcut-utils';
 import type { UserProfile, UserRole } from '@/lib/types';
 
 interface SettingsPageClientProps {
@@ -94,10 +98,111 @@ function formatZoneNow(tz: string): string {
 export function SettingsPageClient({ profile }: SettingsPageClientProps) {
   const { theme, setTheme } = useThemeStore();
   const {
+    workBlockShortcut,
     addTaskShortcut,
+    setWorkBlockShortcut,
     setAddTaskShortcut,
+    resetWorkBlockShortcut,
     resetAddTaskShortcut,
+    hydrate,
   } = useShortcutStore();
+
+  // ── Desktop ↔ web shortcut sync ──
+  // When we're running inside the Electron desktop app, the source of truth
+  // for shortcuts is the menu bar's globalShortcut registry — that's what
+  // makes Cmd+Shift+O work even when a different app is focused. The web
+  // store is mirror state used by the in-app `useHotkeys` registrations.
+  //
+  // On mount: pull the desktop's current values into the zustand store so
+  // both surfaces show the same combos.
+  // On change: push to the desktop AND keep zustand authoritative for the
+  // in-app hotkey. If the desktop refuses (combo taken by another macOS
+  // app, malformed accelerator), roll the zustand value back and surface
+  // the error.
+  const [desktopShortcutError, setDesktopShortcutError] = useState<string | null>(
+    null
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const desktop = window.outputDesktop;
+    if (!desktop?.isDesktop || typeof desktop.getShortcuts !== 'function') return;
+
+    let cancelled = false;
+    desktop.getShortcuts().then(({ current }) => {
+      if (cancelled) return;
+      hydrate({
+        workBlockShortcut: acceleratorToWebShortcut(current.workBlock),
+        addTaskShortcut: acceleratorToWebShortcut(current.addTask),
+      });
+    }).catch(() => {
+      // Bridge throws if the IPC handler is missing — treat as web-only and
+      // fall back to whatever the persisted zustand value already is.
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrate]);
+
+  /**
+   * Apply a new shortcut. Optimistically updates zustand so the recorder UI
+   * snaps to the new value, then mirrors to the desktop bridge if available.
+   * If the desktop rejects the combo, we revert and report the error.
+   */
+  const applyShortcut = useCallback(
+    async (
+      kind: 'workBlock' | 'addTask',
+      next: string,
+      previous: string,
+      otherCurrent: string
+    ): Promise<void> => {
+      setDesktopShortcutError(null);
+      // Optimistic local update.
+      if (kind === 'workBlock') setWorkBlockShortcut(next);
+      else setAddTaskShortcut(next);
+
+      const desktop =
+        typeof window !== 'undefined' ? window.outputDesktop : undefined;
+      if (!desktop?.isDesktop || typeof desktop.setShortcuts !== 'function') {
+        return;
+      }
+
+      const result = await desktop.setShortcuts({
+        workBlock: webShortcutToAccelerator(
+          kind === 'workBlock' ? next : otherCurrent
+        ),
+        addTask: webShortcutToAccelerator(
+          kind === 'addTask' ? next : otherCurrent
+        ),
+      });
+
+      if (!result.ok) {
+        // Roll back local state — desktop refused the combo.
+        if (kind === 'workBlock') setWorkBlockShortcut(previous);
+        else setAddTaskShortcut(previous);
+        setDesktopShortcutError(
+          result.error || 'Could not register that shortcut globally.'
+        );
+      }
+    },
+    [setWorkBlockShortcut, setAddTaskShortcut]
+  );
+
+  const resetShortcutPair = useCallback(async (): Promise<void> => {
+    setDesktopShortcutError(null);
+    resetWorkBlockShortcut();
+    resetAddTaskShortcut();
+    const desktop =
+      typeof window !== 'undefined' ? window.outputDesktop : undefined;
+    if (desktop?.isDesktop && typeof desktop.resetShortcuts === 'function') {
+      const result = await desktop.resetShortcuts();
+      if (!result.ok) {
+        setDesktopShortcutError(
+          result.error || 'Could not reset global shortcuts.'
+        );
+      }
+    }
+  }, [resetWorkBlockShortcut, resetAddTaskShortcut]);
 
   const [displayName, setDisplayName] = useState(profile.displayName ?? '');
   const [avatarUrl, setAvatarUrl] = useState<string | null>(profile.avatarUrl);
@@ -433,11 +538,32 @@ export function SettingsPageClient({ profile }: SettingsPageClientProps) {
         </h2>
 
         <div className="space-y-0">
-          <StaticShortcutRow
-            description="Start or show work block"
-            keys={['\u2318', '\u21e7', 'O']}
-            isFirst
-          />
+          <div className="flex items-center justify-between py-3">
+            <span className="text-base font-light text-foreground/70">
+              Start or show work block
+            </span>
+            <ShortcutRecorder
+              value={workBlockShortcut}
+              defaultValue={HOTKEYS.TOGGLE_WORK_BLOCK}
+              onChange={(next) =>
+                applyShortcut(
+                  'workBlock',
+                  next,
+                  workBlockShortcut,
+                  addTaskShortcut
+                )
+              }
+              onReset={() =>
+                applyShortcut(
+                  'workBlock',
+                  HOTKEYS.TOGGLE_WORK_BLOCK,
+                  workBlockShortcut,
+                  addTaskShortcut
+                )
+              }
+              exclude={addTaskShortcut}
+            />
+          </div>
           <div className="flex items-center justify-between py-3 border-t border-foreground/[0.06]">
             <span className="text-base font-light text-foreground/70">
               Add a new task
@@ -445,8 +571,23 @@ export function SettingsPageClient({ profile }: SettingsPageClientProps) {
             <ShortcutRecorder
               value={addTaskShortcut}
               defaultValue={HOTKEYS.ADD_TASK}
-              onChange={setAddTaskShortcut}
-              onReset={resetAddTaskShortcut}
+              onChange={(next) =>
+                applyShortcut(
+                  'addTask',
+                  next,
+                  addTaskShortcut,
+                  workBlockShortcut
+                )
+              }
+              onReset={() =>
+                applyShortcut(
+                  'addTask',
+                  HOTKEYS.ADD_TASK,
+                  addTaskShortcut,
+                  workBlockShortcut
+                )
+              }
+              exclude={workBlockShortcut}
             />
           </div>
           <StaticShortcutRow
@@ -462,6 +603,24 @@ export function SettingsPageClient({ profile }: SettingsPageClientProps) {
             keys={['\u23ce']}
           />
         </div>
+
+        {desktopShortcutError && (
+          <p className="text-xs text-destructive font-light">
+            {desktopShortcutError}
+          </p>
+        )}
+        {(workBlockShortcut !== HOTKEYS.TOGGLE_WORK_BLOCK ||
+          addTaskShortcut !== HOTKEYS.ADD_TASK) && (
+          <button
+            type="button"
+            onClick={() => {
+              void resetShortcutPair();
+            }}
+            className="text-xs font-light text-foreground/40 hover:text-foreground transition-colors"
+          >
+            Reset both shortcuts to defaults
+          </button>
+        )}
       </section>
 
       <div className="h-px bg-foreground/[0.06]" />

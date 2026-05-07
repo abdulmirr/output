@@ -7,6 +7,7 @@ import type { StatsData } from '@/lib/stats';
 interface WeekHeaderProps {
   weekStart: Date;
   isCurrentWeek: boolean;
+  weeksFromCurrent: number; // negative = past, 0 = current, positive = future
   onPrev: () => void;
   onNext: () => void;
   onToday: () => void;
@@ -21,19 +22,33 @@ function formatWeekLabel(monday: Date): string {
   return `${mStart} – ${mEnd}`;
 }
 
+function formatRelativeWeek(weeksFromCurrent: number): string {
+  if (weeksFromCurrent === 0) return 'This week';
+  if (weeksFromCurrent === -1) return 'Last week';
+  if (weeksFromCurrent === 1) return 'Next week';
+  if (weeksFromCurrent < 0) return `${Math.abs(weeksFromCurrent)} weeks ago`;
+  return `In ${weeksFromCurrent} weeks`;
+}
+
 export function WeekHeader({
   weekStart,
   isCurrentWeek,
+  weeksFromCurrent,
   onPrev,
   onNext,
   onToday,
   insightsData,
 }: WeekHeaderProps) {
   return (
-    <div className="flex items-end justify-between">
-      <h1 className="text-xl md:text-2xl font-light tracking-tight">
-        {formatWeekLabel(weekStart)}
-      </h1>
+    <div className="flex items-start justify-between">
+      <div>
+        <h1 className="text-[23px] md:text-[27.5px] font-[350] tracking-tight">
+          {formatWeekLabel(weekStart)}
+        </h1>
+        <p className="text-xs font-mono uppercase tracking-wider text-foreground/40 mt-1">
+          {formatRelativeWeek(weeksFromCurrent)}
+        </p>
+      </div>
       <div className="flex items-center gap-0.5">
         {!isCurrentWeek && (
           <button
