@@ -6,6 +6,7 @@ import { computeStreaks } from '@/lib/habits/streak';
 import { HabitCell } from './habit-cell';
 import { HabitTemplatesPicker } from './habit-templates-picker';
 import { HabitIcon } from '@/lib/habits/icons';
+import { Flame } from 'lucide-react';
 
 interface Props {
   habits: Habit[];
@@ -66,9 +67,17 @@ export function HabitsSection({ habits, entries, date, today }: Props) {
                 <span className="text-sm font-light text-foreground/85 truncate flex-1 min-w-0">
                   {habit.name}
                 </span>
-                {streak >= 2 && (
-                  <span className="text-[10px] font-mono text-foreground/50 tabular-nums shrink-0">
-                    🔥{streak}
+                {habit.type === 'checkbox' && streak >= 2 && (
+                  <span
+                    className="inline-flex items-center gap-0.5 text-[10px] font-mono text-foreground/50 tabular-nums shrink-0"
+                    title={`${streak}-day streak`}
+                  >
+                    <Flame
+                      className="h-3 w-3"
+                      strokeWidth={1.75}
+                      aria-hidden
+                    />
+                    {streak}
                   </span>
                 )}
                 <div className="shrink-0 w-14 flex items-center justify-end">
